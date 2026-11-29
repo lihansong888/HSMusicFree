@@ -189,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new RuntimeException('APK 上传失败，请选择有效的 .apk 文件。');
                     }
                     $safeVersion = preg_replace('/[^0-9A-Za-z._-]/', '_', $version);
-                    $filename = 'musicfree-' . $safeVersion . '.apk';
+                    $filename = 'hansong-music-' . $safeVersion . '.apk';
                     $requestHost = (string)($_SERVER['HTTP_HOST'] ?? '');
                     $serverHost = strtolower((string)parse_url('https://' . $requestHost, PHP_URL_HOST));
                     if ($serverHost === '' ||
@@ -243,14 +243,14 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MusicFree 管理后台</title>
+<title>寒松音乐管理后台</title>
 <style>
 :root{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#20242b;background:#f3f5f8}
 *{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}h1{font-size:24px;margin:0}h2{font-size:19px;margin:0 0 16px}.card{background:#fff;border:1px solid #e4e8ee;border-radius:14px;padding:22px;margin:16px 0;box-shadow:0 3px 14px #15223808}.hint{color:#6c7583;font-size:13px;line-height:1.7}.field{margin:14px 0}label{display:block;font-weight:600;margin-bottom:7px}input[type=text],input[type=password],input[type=file],textarea{width:100%;padding:11px 12px;border:1px solid #ccd3dd;border-radius:8px;font:inherit;background:#fff}textarea{min-height:120px;resize:vertical;font-family:ui-monospace,Consolas,monospace}button,.btn{border:0;border-radius:8px;padding:10px 16px;background:#2563eb;color:white;font:inherit;cursor:pointer}button.secondary{background:#e9edf3;color:#263244}button.danger{background:#b42318}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:8px;background:#eaf7ef;color:#17643a;margin:12px 0}.error{background:#fff0ef;color:#a32318}.check{display:flex;align-items:center;gap:9px;font-weight:500}.check input{width:18px;height:18px}.button-row{display:grid;grid-template-columns:1fr 2fr 80px 80px auto;gap:8px;align-items:center;margin:8px 0}.button-row input{min-width:0;padding:9px;border:1px solid #ccd3dd;border-radius:7px}.section-title{display:flex;justify-content:space-between;align-items:center}.status{font-size:13px;color:#667085}@media(max-width:650px){body{padding:12px}.card{padding:16px}.button-row{grid-template-columns:1fr 1fr}.button-row .wide{grid-column:1/-1}}
 </style>
 </head>
 <body><main class="wrap">
-<div class="top"><div><h1>MusicFree 管理后台</h1><div class="hint">音乐插件 · 公告 · 软件更新 · 基本设置</div></div>
+<div class="top"><div><h1>寒松音乐管理后台</h1><div class="hint">寒松音乐 · 插件配置 · 关于页面 · 公告 · 软件更新</div></div>
 <?php if ($loggedIn): ?><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="logout"><button class="secondary">退出登录</button></form><?php endif; ?></div>
 <?php if ($message): ?><div class="notice"><?=h($message)?></div><?php endif; ?>
 <?php if ($error): ?><div class="notice error"><?=h($error)?></div><?php endif; ?>
@@ -285,7 +285,9 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 <label class="check"><input type="checkbox" name="update_published" value="1" <?=!empty($update['published'])?'checked':''?>> 发布此版本更新</label>
 <div class="row" style="margin-top:14px"><button>保存软件更新设置</button><span class="status">当前状态：<?=!empty($update['published'])?'已发布':'未发布 / 已撤回'?></span></div></form></section>
 
-<section class="card"><h2>五、基本设置</h2><p class="hint">服务器接口运行方式：静态 JSON + PHP 管理页面，无需数据库。PHP 版本：<?=h(PHP_VERSION)?>；插件配置文件：<?=is_writable($apiDir.'/plugins.json')?'可写':'请检查 api 目录权限'?>。</p>
+<section class="card"><h2>五、应用信息</h2><div class="field"><label>软件名称</label><input type="text" value="寒松音乐" readonly></div><div class="field"><label>Android 包名</label><input type="text" value="com.hansong.music" readonly></div><p class="hint">以上信息对应当前定制版 APP。修改软件名称或包名需要重新构建 APP；后台显示此信息不会自动修改已安装应用，也不会自动生成设备绑定记录。</p></section>
+
+<section class="card"><h2>六、基本设置</h2><p class="hint">服务器接口运行方式：静态 JSON + PHP 管理页面，无需数据库。PHP 版本：<?=h(PHP_VERSION)?>；插件配置文件：<?=is_writable($apiDir.'/plugins.json')?'可写':'请检查 api 目录权限'?>。</p>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="change_password">
 <div class="field"><label>当前密码</label><input type="password" name="old_password" required></div><div class="field"><label>新密码（至少 8 位）</label><input type="password" name="new_password" minlength="8" required></div><button>修改后台密码</button></form></section>
 <?php endif; ?>
