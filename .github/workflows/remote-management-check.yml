@@ -2,7 +2,7 @@ name: Remote Management Checks
 
 on:
   push:
-    branches: [feature/remote-server-management]
+    branches: [feature/remote-server-management, feature/device-auth-stable-port]
     paths:
       - "src/**"
       - "server/musicfree/**"
@@ -11,7 +11,7 @@ on:
       - "package-lock.json"
       - "tsconfig.json"
   pull_request:
-    branches: [master]
+    branches: [master, feature/remote-server-management]
   workflow_dispatch:
 
 jobs:
