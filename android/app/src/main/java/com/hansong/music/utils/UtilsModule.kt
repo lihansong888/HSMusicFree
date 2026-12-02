@@ -26,6 +26,31 @@ class UtilsModule(context: ReactApplicationContext) : ReactContextBaseJavaModule
 
     override fun getName() = "NativeUtils"
 
+    /**
+     * Stable identifier for this app installation scope.
+     * Android ID normally survives uninstall/reinstall for the same device and signing key.
+     */
+    @ReactMethod
+    fun getDeviceId(promise: Promise) {
+        try {
+            val androidId = Settings.Secure.getString(
+                reactContext.contentResolver,
+                Settings.Secure.ANDROID_ID
+            )
+            if (androidId.isNullOrBlank()) {
+                promise.reject("DEVICE_ID_UNAVAILABLE", "Android ID is unavailable")
+                return
+            }
+            val input = "hansong-music|$androidId"
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(input.toByteArray(Charsets.UTF_8))
+            val hex = digest.take(16).joinToString("") { "%02x".format(it) }
+            promise.resolve("HS-$hex")
+        } catch (error: Exception) {
+            promise.reject("DEVICE_ID_ERROR", error)
+        }
+    }
+
     @ReactMethod
     fun exitApp() {
         val activity = reactContext.currentActivity
