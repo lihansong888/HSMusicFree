@@ -41,7 +41,7 @@ APP 当前测试域名统一配置在 `src/constants/remoteServer.ts`。以后�
 
 若服务器的 Nginx 配置没有执行 PHP，请先修复 PHP 解析配置再使用后台。API JSON 文件由 Nginx 直接提供，APP 不访问后台登录页。
 
-建议把本目录的 `nginx-security.conf` 内容复制到宝塔该站点的 Nginx `server {}` 配置块中，禁止直接访问密码配置文件，并阻止上传目录执行 PHP。上传目录的 PHP 拦截规则应放在通用 PHP 解析规则之前。修改后执行 Nginx 配置检查并重载。
+建议把本目录的 `nginx-security.conf` 内容复制到宝塔该站点的 Nginx `server {}` 配置块中，禁止直接访问密码配置文件、设备授权记录（`.devices*`），并阻止上传目录执行 PHP。上传目录的 PHP 拦截规则应放在通用 PHP 解析规则之前。修改后执行 Nginx 配置检查并重载。
 
 ## 升级已有后台
 
