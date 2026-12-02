@@ -11,7 +11,7 @@ on:
   pull_request:
     branches: [feature/remote-server-management]
   push:
-    branches: [dev, feature/remote-server-management]
+    branches: [dev, feature/remote-server-management, feature/device-id-persistence]
   workflow_dispatch:
     inputs:
       force_build:
