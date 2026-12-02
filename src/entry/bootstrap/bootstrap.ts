@@ -18,7 +18,7 @@ import { checkAndCreateDir } from "@/utils/fileUtils";
 import { errorLog, trace } from "@/utils/log";
 import { IPerfLogger, perfLogger } from "@/utils/perfLogger";
 import PersistStatus from "@/utils/persistStatus";
-import { fetchRemoteAnnouncement, fetchRemotePluginConfig } from "@/services/remoteManagement";
+import { fetchRemoteAnnouncement, fetchRemotePluginConfig, registerRemoteDevice } from "@/services/remoteManagement";
 import Toast from "@/utils/toast";
 import * as SplashScreen from "expo-splash-screen";
 import {  Linking, Platform } from "react-native";
