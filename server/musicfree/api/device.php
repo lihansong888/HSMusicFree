@@ -22,8 +22,8 @@ if (!preg_match('/^HS-[a-f0-9]{32}$/', $deviceId)) {
 }
 
 $apiDir = __DIR__;
-$dataPath = $apiDir . '/devices.json';
-$lockPath = $apiDir . '/devices.lock';
+$dataPath = $apiDir . '/.devices.json';
+$lockPath = $apiDir . '/.devices.lock';
 $lock = fopen($lockPath, 'c');
 if ($lock === false || !flock($lock, LOCK_EX)) {
     respond(500, ['error' => 'storage_unavailable']);
