@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p dist
           cd server
-          zip -r ../dist/musicfree-backend.zip musicfree
+          zip -r ../dist/musicfree-backend.zip musicfree -x 'musicfree/admin-config.php' 'musicfree/api/*.json' 'musicfree/api/.devices*' 'musicfree/uploads/*'
           cd ..
           unzip -t dist/musicfree-backend.zip
           sha256sum dist/musicfree-backend.zip

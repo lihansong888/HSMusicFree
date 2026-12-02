@@ -1,0 +1,3 @@
+<FilesMatch "^\\.devices(\\..*)?$">
+    Require all denied
+</FilesMatch>
