@@ -46,7 +46,7 @@ try {
             'status' => 'pending',
             'created_at' => $now,
             'last_seen' => $now,
-            'device_name' => mb_substr(trim((string)($input['device_name'] ?? 'Android 手机')), 0, 80),
+            'device_name' => substr(trim((string)($input['device_name'] ?? 'Android 手机')), 0, 160),
             'app' => '寒松音乐',
         ];
     } else {
@@ -56,7 +56,7 @@ try {
             $record['status'] = 'pending';
         }
         $record['last_seen'] = $now;
-        $record['device_name'] = mb_substr(trim((string)($input['device_name'] ?? ($record['device_name'] ?? 'Android 手机'))), 0, 80);
+        $record['device_name'] = substr(trim((string)($input['device_name'] ?? ($record['device_name'] ?? 'Android 手机'))), 0, 160);
         $record['app'] = '寒松音乐';
         $data['devices'][$deviceId] = $record;
     }
