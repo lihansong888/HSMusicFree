@@ -44,7 +44,7 @@ export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDia
 
     return (
         <Dialog>
-            <Dialog.Title stringContent>设备授权</Dialog.Title>
+            <Dialog.Title stringContent withDivider>设备授权</Dialog.Title>
             <Dialog.Content needScroll>
                 <ThemeText>
                     {status === "disabled"
