@@ -171,6 +171,7 @@ async function bootstrapImpl() {
             if (authorization && authorization.status !== "approved") {
                 showDialog("DeviceAuthorizationDialog", {
                     deviceId,
+                    deviceName,
                     status: authorization.status,
                 });
             }
