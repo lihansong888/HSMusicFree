@@ -159,11 +159,22 @@ async function bootstrapImpl() {
     trace("配置初始化完成");
     logger.mark("配置初始化完成");
 
-    // Register the stable Android device ID without blocking local app startup.
+    // Register the stable Android device ID. Pending/disabled devices are held at
+    // an authorization dialog until the administrator approves or restores access.
     if (Platform.OS === "android") {
-        void NativeUtils.getDeviceId()
-            .then(deviceId => registerRemoteDevice(deviceId))
-            .catch(error => errorLog("设备登记失败", error));
+        try {
+            const deviceId = await NativeUtils.getDeviceId();
+            const authorization = await registerRemoteDevice(deviceId);
+            if (authorization && authorization.status !== "approved") {
+                showDialog("DeviceAuthorizationDialog", {
+                    deviceId,
+                    status: authorization.status,
+                });
+            }
+        } catch (error) {
+            // A temporary network failure must not corrupt local data or stop startup.
+            errorLog("设备登记失败", error);
+        }
     }
 
     // 加载插件
