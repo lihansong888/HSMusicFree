@@ -8,8 +8,10 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  pull_request:
+    branches: [feature/remote-server-management]
   push:
-    branches: [dev, feature/remote-server-management, feature/device-id-persistence]
+    branches: [dev, feature/remote-server-management]
   workflow_dispatch:
     inputs:
       force_build:
@@ -20,7 +22,7 @@ on:
 
 jobs:
   check-version:
-    if: github.actor == 'maotoumao' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.actor == 'lihansong888')
+    if: github.actor == 'maotoumao' || github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.actor == 'lihansong888')
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.version_check.outputs.should_build }}
@@ -34,7 +36,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "Current version: $VERSION"
-          if [[ $VERSION =~ -beta\.[0-9]{1,2}$ ]] || [[ "${GITHUB_EVENT_NAME}" == "push" && ( "${GITHUB_REF}" == "refs/heads/feature/remote-server-management" || "${GITHUB_REF}" == "refs/heads/feature/device-id-persistence" ) ]] || [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && "${{ inputs.force_build }}" == "true" ]]; then
+          if [[ $VERSION =~ -beta\.[0-9]{1,2}$ ]] || [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/feature/remote-server-management" ]] || [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]] || [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && "${{ inputs.force_build }}" == "true" ]]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           else
@@ -130,7 +132,6 @@ jobs:
           retention-days: 30
 
       - name: Publish universal APK to test-latest release
-        if: github.ref == 'refs/heads/feature/remote-server-management'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: test-latest
