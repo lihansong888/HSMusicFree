@@ -4,7 +4,6 @@ import Dialog from "./base";
 import { hideDialog } from "../useDialog";
 import { registerRemoteDevice } from "@/services/remoteManagement";
 import PersistStatus from "@/utils/persistStatus";
-import PersistStatus from "@/utils/persistStatus";
 
 interface IDeviceAuthorizationDialogProps {
     deviceId: string;
@@ -15,7 +14,6 @@ interface IDeviceAuthorizationDialogProps {
 export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDialogProps) {
     const [status, setStatus] = useState(props.status);
     const [checking, setChecking] = useState(false);
-    const [errorMessage, setErrorMessage] = useState("");
     const [errorMessage, setErrorMessage] = useState("");
 
     const checkAgain = async () => {
@@ -55,9 +53,6 @@ export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDia
                             ? "首次授权需要连接服务器完成登记。当前无法连接授权服务器，请连接网络后重新检查。"
                             : "这台手机已登记，正在等待管理员审核。管理员批准后，点击下方按钮重新检查即可使用。"}
                 </ThemeText>
-                {errorMessage ? (
-                    <ThemeText style={{ marginTop: 12 }}>{errorMessage}</ThemeText>
-                ) : null}
                 {errorMessage ? (
                     <ThemeText style={{ marginTop: 12 }}>{errorMessage}</ThemeText>
                 ) : null}
