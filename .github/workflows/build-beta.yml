@@ -83,7 +83,7 @@ jobs:
       - name: TypeScript validation
         run: npx tsc --noEmit
 
-      - name: Setup Keystore
+      - name: Setup Keystore (restore original GitHub Actions signing)
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -93,28 +93,24 @@ jobs:
           mkdir -p android/app
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
             echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
-            STORE_PASSWORD="$RELEASE_STORE_PASSWORD"
-            KEY_ALIAS="$RELEASE_KEY_ALIAS"
-            KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
-            echo "Using repository release signing key."
-          else
-            keytool -genkeypair -v \
-              -keystore android/app/release.keystore \
-              -storepass android -keypass android \
-              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=MusicFree Test, OU=Development, O=MusicFree, L=Unknown, S=Unknown, C=US"
-            STORE_PASSWORD=android
-            KEY_ALIAS=androiddebugkey
-            KEY_PASSWORD=android
-            echo "::warning::No release signing secrets configured. This is a test-signed APK and cannot replace an APK signed with another key."
-          fi
-          cat > android/keystore.properties <<EOF
+            cat > android/keystore.properties <<EOF
           RELEASE_STORE_FILE=release.keystore
-          RELEASE_STORE_PASSWORD=$STORE_PASSWORD
-          RELEASE_KEY_ALIAS=$KEY_ALIAS
-          RELEASE_KEY_PASSWORD=$KEY_PASSWORD
+          RELEASE_STORE_PASSWORD=$RELEASE_STORE_PASSWORD
+          RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS
+          RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD
           EOF
-          chmod 600 android/keystore.properties android/app/release.keystore
+            chmod 600 android/keystore.properties android/app/release.keystore
+            echo "Using configured GitHub Actions release keystore."
+          else
+            cat > android/keystore.properties <<'EOF'
+          RELEASE_STORE_FILE=debug.keystore
+          RELEASE_STORE_PASSWORD=android
+          RELEASE_KEY_ALIAS=androiddebugkey
+          RELEASE_KEY_PASSWORD=android
+          EOF
+            chmod 600 android/keystore.properties
+            echo "::warning::Release keystore secrets are not fully configured. Using the repository's fixed debug.keystore, matching the original workflow fallback; no temporary key will be generated."
+          fi
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew
