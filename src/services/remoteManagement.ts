@@ -150,7 +150,11 @@ export async function registerRemoteDevice(
             !["pending", "approved", "disabled"].includes(data.status)) {
             return null;
         }
-        return data as IDeviceRegistrationResult;
+        return {
+            deviceId: data.device_id,
+            status: data.status,
+            isNew: data.isNew === true,
+        } as IDeviceRegistrationResult;
     } catch {
         // Registration service failure must not prevent local playback.
         return null;
