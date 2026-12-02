@@ -12,8 +12,8 @@ if (!$loggedIn) {
 }
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(24));
 $csrf = $_SESSION['csrf'];
-$dataPath = __DIR__ . '/api/devices.json';
-$lockPath = __DIR__ . '/api/devices.lock';
+$dataPath = __DIR__ . '/api/.devices.json';
+$lockPath = __DIR__ . '/api/.devices.lock';
 $message = '';
 $error = '';
 
