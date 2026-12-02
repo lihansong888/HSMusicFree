@@ -138,11 +138,12 @@ export interface IDeviceRegistrationResult {
 
 export async function registerRemoteDevice(
     deviceId: string,
+    deviceName = "Android 手机",
 ): Promise<IDeviceRegistrationResult | null> {
     try {
         const response = await axios.post(REMOTE_API.device, {
             device_id: deviceId,
-            device_name: "Android 手机",
+            device_name: deviceName,
             app: "寒松音乐",
         }, { timeout: 8000, headers: { "Content-Type": "application/json" } });
         const data = response.data;
