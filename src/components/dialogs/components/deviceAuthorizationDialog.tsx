@@ -6,6 +6,7 @@ import { registerRemoteDevice } from "@/services/remoteManagement";
 
 interface IDeviceAuthorizationDialogProps {
     deviceId: string;
+    deviceName: string;
     status: "pending" | "disabled";
 }
 
@@ -17,7 +18,7 @@ export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDia
         if (checking) return;
         setChecking(true);
         try {
-            const result = await registerRemoteDevice(props.deviceId);
+            const result = await registerRemoteDevice(props.deviceId, props.deviceName);
             if (result?.status === "approved") {
                 hideDialog();
                 return;
