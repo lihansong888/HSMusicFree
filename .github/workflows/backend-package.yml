@@ -1,6 +1,11 @@
 name: MusicFree Backend Package
 
 on:
+  pull_request:
+    branches: [feature/remote-server-management]
+    paths:
+      - "server/musicfree/**"
+      - ".github/workflows/backend-package.yml"
   push:
     branches:
       - feature/remote-server-management
