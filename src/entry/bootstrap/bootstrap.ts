@@ -18,7 +18,7 @@ import { checkAndCreateDir } from "@/utils/fileUtils";
 import { errorLog, trace } from "@/utils/log";
 import { IPerfLogger, perfLogger } from "@/utils/perfLogger";
 import PersistStatus from "@/utils/persistStatus";
-import { fetchRemoteAnnouncement, fetchRemotePluginConfig } from "@/services/remoteManagement";
+import { fetchRemoteAnnouncement, fetchRemotePluginConfig, registerRemoteDevice } from "@/services/remoteManagement";
 import Toast from "@/utils/toast";
 import * as SplashScreen from "expo-splash-screen";
 import {  Linking, Platform } from "react-native";
@@ -158,6 +158,47 @@ async function bootstrapImpl() {
     ]);
     trace("配置初始化完成");
     logger.mark("配置初始化完成");
+
+    // Register the stable Android device ID. Pending/disabled devices are held at
+    // an authorization dialog until the administrator approves or restores access.
+    if (Platform.OS === "android") {
+        try {
+            const [deviceId, deviceName] = await Promise.all([
+                NativeUtils.getDeviceId(),
+                NativeUtils.getDeviceName(),
+            ]);
+            const authorization = await registerRemoteDevice(deviceId, deviceName);
+            if (authorization?.status === "approved") {
+                PersistStatus.set("app.deviceAuthorization", {
+                    deviceId,
+                    status: "approved",
+                    checkedAt: Date.now(),
+                });
+            } else if (authorization) {
+                PersistStatus.set("app.deviceAuthorization", undefined);
+                showDialog("DeviceAuthorizationDialog", {
+                    deviceId,
+                    deviceName,
+                    status: authorization.status,
+                });
+            } else {
+                const cachedAuthorization = PersistStatus.get("app.deviceAuthorization");
+                if (cachedAuthorization?.deviceId !== deviceId ||
+                    cachedAuthorization?.status !== "approved") {
+                    showDialog("DeviceAuthorizationDialog", {
+                        deviceId,
+                        deviceName,
+                        status: "offline",
+                    });
+                } else {
+                    trace("授权服务器暂时不可用，使用本机已缓存的设备授权");
+                }
+            }
+        } catch (error) {
+            // A temporary network failure must not corrupt local data or stop startup.
+            errorLog("设备登记失败", error);
+        }
+    }
 
     // 加载插件
     await PluginManager.setup();
