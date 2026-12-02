@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - feature/remote-server-management
+      - feature/device-id-persistence
     paths:
       - "server/musicfree/**"
       - ".github/workflows/backend-package.yml"
