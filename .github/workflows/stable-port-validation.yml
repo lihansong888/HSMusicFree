@@ -1,6 +1,17 @@
 name: Stable Port Validation
 
 on:
+  push:
+    branches:
+      - feature/device-auth-stable-port
+    paths:
+      - "src/**"
+      - "android/**"
+      - "server/musicfree/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/stable-port-validation.yml"
   pull_request:
     branches:
       - feature/remote-server-management
