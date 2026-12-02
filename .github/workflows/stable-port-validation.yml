@@ -1,0 +1,43 @@
+name: Stable Port Validation
+
+on:
+  pull_request:
+    branches:
+      - feature/remote-server-management
+    paths:
+      - "src/**"
+      - "android/**"
+      - "server/musicfree/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/stable-port-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - run: npx tsc --noEmit
+
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "7.4"
+      - run: php -l server/musicfree/admin.php
+      - run: php -l server/musicfree/admin-config.php
+      - run: php -l server/musicfree/devices.php
+      - run: php -l server/musicfree/api/device.php
+      - run: php -r 'foreach (glob("server/musicfree/api/*.json") as $f) { json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR); echo "OK: $f\n"; }'
