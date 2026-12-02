@@ -1,9 +1,11 @@
 import React, { useState } from "react";
+import { ScrollView, StyleSheet } from "react-native";
 import ThemeText from "@/components/base/themeText";
 import Dialog from "./base";
 import { hideDialog } from "../useDialog";
 import { registerRemoteDevice } from "@/services/remoteManagement";
 import PersistStatus from "@/utils/persistStatus";
+import rpx, { vh } from "@/utils/rpx";
 
 interface IDeviceAuthorizationDialogProps {
     deviceId: string;
@@ -43,10 +45,10 @@ export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDia
     };
 
     return (
-        <Dialog>
-            <Dialog.Title stringContent withDivider>设备授权</Dialog.Title>
-            <Dialog.Content needScroll>
-                <ThemeText>
+        <Dialog onDismiss={hideDialog}>
+            <Dialog.Title stringContent>设备授权</Dialog.Title>
+            <ScrollView style={styles.content}>
+                <ThemeText style={styles.text}>
                     {status === "disabled"
                         ? "这台手机的设备授权已被管理员停用。如有疑问，请联系管理员。"
                         : status === "offline"
@@ -54,12 +56,12 @@ export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDia
                             : "这台手机已登记，正在等待管理员审核。管理员批准后，点击下方按钮重新检查即可使用。"}
                 </ThemeText>
                 {errorMessage ? (
-                    <ThemeText style={{ marginTop: 12 }}>{errorMessage}</ThemeText>
+                    <ThemeText style={styles.text}>{errorMessage}</ThemeText>
                 ) : null}
-                <ThemeText style={{ marginTop: 12 }}>
+                <ThemeText style={styles.deviceInfo}>
                     设备编号：{props.deviceId}
                 </ThemeText>
-            </Dialog.Content>
+            </ScrollView>
             <Dialog.Actions
                 actions={[
                     {
@@ -72,3 +74,9 @@ export default function DeviceAuthorizationDialog(props: IDeviceAuthorizationDia
         </Dialog>
     );
 }
+
+const styles = StyleSheet.create({
+    content: { maxHeight: vh(50), paddingHorizontal: rpx(26) },
+    text: { lineHeight: rpx(42) },
+    deviceInfo: { lineHeight: rpx(42), marginTop: rpx(12) },
+});
