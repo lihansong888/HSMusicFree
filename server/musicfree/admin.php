@@ -287,7 +287,9 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 
 <section class="card"><h2>五、应用信息</h2><div class="field"><label>软件名称</label><input type="text" value="寒松音乐" readonly></div><div class="field"><label>Android 包名</label><input type="text" value="com.hansong.music" readonly></div><p class="hint">以上信息对应当前定制版 APP。修改软件名称或包名需要重新构建 APP；后台显示此信息不会自动修改已安装应用，也不会自动生成设备绑定记录。</p></section>
 
-<section class="card"><h2>六、基本设置</h2><p class="hint">服务器接口运行方式：静态 JSON + PHP 管理页面，无需数据库。PHP 版本：<?=h(PHP_VERSION)?>；插件配置文件：<?=is_writable($apiDir.'/plugins.json')?'可写':'请检查 api 目录权限'?>。</p>
+<section class="card"><h2>六、设备授权管理</h2><p class="hint">查看首次登记的手机、批准授权或停用设备。正常卸载重装会匹配原设备记录，不会新增重复设备。</p><a class="btn" href="devices.php">打开设备授权管理</a></section>
+
+<section class="card"><h2>七、基本设置</h2><p class="hint">服务器接口运行方式：静态 JSON + PHP 管理页面，无需数据库。PHP 版本：<?=h(PHP_VERSION)?>；插件配置文件：<?=is_writable($apiDir.'/plugins.json')?'可写':'请检查 api 目录权限'?>。</p>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="change_password">
 <div class="field"><label>当前密码</label><input type="password" name="old_password" required></div><div class="field"><label>新密码（至少 8 位）</label><input type="password" name="new_password" minlength="8" required></div><button>修改后台密码</button></form></section>
 <?php endif; ?>

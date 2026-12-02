@@ -1,5 +1,8 @@
 name: MusicFree Backend Package
 
+permissions:
+  contents: write
+
 on:
   pull_request:
     branches: [feature/remote-server-management]
@@ -27,6 +30,8 @@ jobs:
           sudo apt-get install -y php-cli
           php -l server/musicfree/admin.php
           php -l server/musicfree/admin-config.php
+          php -l server/musicfree/devices.php
+          php -l server/musicfree/api/device.php
           php -r '$pattern = "/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/"; foreach (["1.2.3", "1.2.3-beta.1", "2.0.0+build.7"] as $v) { if (!preg_match($pattern, $v)) { fwrite(STDERR, "Invalid expected version: $v\n"); exit(1); } } foreach (["1.2", "v1.2.3", "1.2.3-"] as $v) { if (preg_match($pattern, $v)) { fwrite(STDERR, "Unexpected accepted version: $v\n"); exit(1); } } echo "Version validation OK\n";'
 
       - name: Validate JSON configuration
@@ -49,3 +54,12 @@ jobs:
           path: dist/musicfree-backend.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish backend ZIP to test-latest release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-latest
+          files: dist/musicfree-backend.zip
+          overwrite_files: true
+          fail_on_unmatched_files: true

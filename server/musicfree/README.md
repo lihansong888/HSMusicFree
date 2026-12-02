@@ -7,6 +7,8 @@
 - 软件更新：`https://你的域名/musicfree/api/version.json`
 - 公告：`https://你的域名/musicfree/api/announcement.json`
 - 关于页面：`https://你的域名/musicfree/api/about.json`
+- 设备登记：`https://你的域名/musicfree/api/device.php`（APP 自动调用）
+- 设备审核：`https://你的域名/musicfree/devices.php`（管理员登录后使用）
 
 ## 环境要求
 
@@ -26,11 +28,12 @@
 - **公告管理**：启用公告后，APP 启动时显示；按钮可以添加、隐藏、调整顺序。
 - **软件更新**：版本号使用 `1.2.3` 或 `1.2.3-beta.1` 格式，填写更新说明并上传 APK 后发布。撤回时取消“发布更新”即可。
 - **应用信息**：后台标示当前 APP 名称“寒松音乐”和 Android 包名 `com.hansong.music`。这只是后台显示信息，不会自动修改已安装 APP，也不代表已实现设备绑定管理。
+- **设备授权管理**：首次启动的 Android 手机会自动登记为待审核设备；管理员可在“设备授权管理”中批准或停用。设备编号由 Android ID 经 SHA-256 生成，正常卸载重装通常保持不变；停用状态由服务器保存，重装不会自动恢复。
 - **基本设置**：修改后台密码，查看后台文件目录和 PHP 状态。
 
 ## 更换服务器域名
 
-APP 当前测试域名统一配置在 `src/constants/remoteServer.ts`。以后换成朋友的域名时，只需修改该文件中的 `REMOTE_SERVER_BASE_URL`，三个 API 地址会自动跟随。
+APP 当前测试域名统一配置在 `src/constants/remoteServer.ts`。以后换成朋友的域名时，只需修改该文件中的 `REMOTE_SERVER_BASE_URL`，所有远程 API 地址会自动跟随。
 
 ## Nginx 提醒
 
