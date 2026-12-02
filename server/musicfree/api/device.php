@@ -22,6 +22,12 @@ if (!preg_match('/^HS-[a-f0-9]{32}$/', $deviceId)) {
 }
 
 $apiDir = __DIR__;
+$rawDeviceName = trim((string)($input['device_name'] ?? 'Android 手机'));
+if (!preg_match('/^.{0,80}/us', $rawDeviceName, $nameMatch)) {
+    $deviceName = 'Android 手机';
+} else {
+    $deviceName = $nameMatch[0] !== '' ? $nameMatch[0] : 'Android 手机';
+}
 $dataPath = $apiDir . '/.devices.json';
 $lockPath = $apiDir . '/.devices.lock';
 $lock = fopen($lockPath, 'c');
@@ -46,7 +52,7 @@ try {
             'status' => 'pending',
             'created_at' => $now,
             'last_seen' => $now,
-            'device_name' => substr(trim((string)($input['device_name'] ?? 'Android 手机')), 0, 160),
+            'device_name' => $deviceName,
             'app' => '寒松音乐',
         ];
     } else {
@@ -56,7 +62,7 @@ try {
             $record['status'] = 'pending';
         }
         $record['last_seen'] = $now;
-        $record['device_name'] = substr(trim((string)($input['device_name'] ?? ($record['device_name'] ?? 'Android 手机'))), 0, 160);
+        $record['device_name'] = $deviceName;
         $record['app'] = '寒松音乐';
         $data['devices'][$deviceId] = $record;
     }
