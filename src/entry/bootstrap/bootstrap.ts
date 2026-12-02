@@ -163,8 +163,11 @@ async function bootstrapImpl() {
     // an authorization dialog until the administrator approves or restores access.
     if (Platform.OS === "android") {
         try {
-            const deviceId = await NativeUtils.getDeviceId();
-            const authorization = await registerRemoteDevice(deviceId);
+            const [deviceId, deviceName] = await Promise.all([
+                NativeUtils.getDeviceId(),
+                NativeUtils.getDeviceName(),
+            ]);
+            const authorization = await registerRemoteDevice(deviceId, deviceName);
             if (authorization && authorization.status !== "approved") {
                 showDialog("DeviceAuthorizationDialog", {
                     deviceId,
