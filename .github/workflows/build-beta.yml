@@ -8,6 +8,8 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  pull_request:
+    branches: [feature/remote-server-management]
   push:
     branches: [dev, feature/remote-server-management]
   workflow_dispatch:
@@ -20,7 +22,7 @@ on:
 
 jobs:
   check-version:
-    if: github.actor == 'maotoumao' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.actor == 'lihansong888')
+    if: github.actor == 'maotoumao' || github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.actor == 'lihansong888')
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.version_check.outputs.should_build }}
