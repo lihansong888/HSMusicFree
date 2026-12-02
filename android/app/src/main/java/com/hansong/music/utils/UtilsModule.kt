@@ -31,6 +31,18 @@ class UtilsModule(context: ReactApplicationContext) : ReactContextBaseJavaModule
      * Android ID normally survives uninstall/reinstall for the same device and signing key.
      */
     @ReactMethod
+    fun getDeviceName(promise: Promise) {
+        val manufacturer = Build.MANUFACTURER.orEmpty().trim()
+        val model = Build.MODEL.orEmpty().trim()
+        val name = listOf(manufacturer, model)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" ")
+            .ifBlank { "Android 手机" }
+        promise.resolve(name.take(80))
+    }
+
+    @ReactMethod
     fun getDeviceId(promise: Promise) {
         try {
             val androidId = Settings.Secure.getString(
