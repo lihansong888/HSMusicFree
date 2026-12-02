@@ -44,7 +44,7 @@ class UtilsModule(context: ReactApplicationContext) : ReactContextBaseJavaModule
             val input = "hansong-music|$androidId"
             val digest = MessageDigest.getInstance("SHA-256")
                 .digest(input.toByteArray(Charsets.UTF_8))
-            val hex = digest.take(16).joinToString("") { "%02x".format(it) }
+            val hex = digest.take(16).joinToString("") { "%02x".format(it.toInt() and 0xff) }
             promise.resolve("HS-$hex")
         } catch (error: Exception) {
             promise.reject("DEVICE_ID_ERROR", error)
