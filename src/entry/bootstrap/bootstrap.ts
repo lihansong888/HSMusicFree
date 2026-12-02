@@ -168,12 +168,31 @@ async function bootstrapImpl() {
                 NativeUtils.getDeviceName(),
             ]);
             const authorization = await registerRemoteDevice(deviceId, deviceName);
-            if (authorization && authorization.status !== "approved") {
+            if (authorization?.status === "approved") {
+                PersistStatus.set("app.deviceAuthorization", {
+                    deviceId,
+                    status: "approved",
+                    checkedAt: Date.now(),
+                });
+            } else if (authorization) {
+                PersistStatus.set("app.deviceAuthorization", undefined);
                 showDialog("DeviceAuthorizationDialog", {
                     deviceId,
                     deviceName,
                     status: authorization.status,
                 });
+            } else {
+                const cachedAuthorization = PersistStatus.get("app.deviceAuthorization");
+                if (cachedAuthorization?.deviceId !== deviceId ||
+                    cachedAuthorization?.status !== "approved") {
+                    showDialog("DeviceAuthorizationDialog", {
+                        deviceId,
+                        deviceName,
+                        status: "offline",
+                    });
+                } else {
+                    trace("授权服务器暂时不可用，使用本机已缓存的设备授权");
+                }
             }
         } catch (error) {
             // A temporary network failure must not corrupt local data or stop startup.
