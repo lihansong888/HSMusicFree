@@ -35,4 +35,7 @@ jobs:
           php-version: "7.4"
       - run: php -l server/musicfree/admin.php
       - run: php -l server/musicfree/admin-config.php
-      - run: php -r 'foreach (glob("server/musicfree/api/*.json") as $f) { json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR); echo "OK: $f\n"; }'
+      - run: php -l server/musicfree/devices.php
+      - run: php -l server/musicfree/api/device.php
+      - run: |
+          php -r 'foreach (glob("server/musicfree/api/*.json") as $f) { json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR); echo "OK: $f" . PHP_EOL; }'
