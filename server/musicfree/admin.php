@@ -12,6 +12,9 @@ $configPath = $base . '/admin-config.php';
 if (!is_dir($apiDir)) mkdir($apiDir, 0755, true);
 if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
 
+if (!is_file($configPath)) {
+    write_file_atomic($configPath, "<?php\nreturn ['password_hash' => ''];\n");
+}
 $config = require $configPath;
 if (empty($config['password_hash'])) {
     $config['password_hash'] = password_hash('admin123456', PASSWORD_DEFAULT);
