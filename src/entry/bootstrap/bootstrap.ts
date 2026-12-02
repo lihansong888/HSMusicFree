@@ -159,6 +159,13 @@ async function bootstrapImpl() {
     trace("配置初始化完成");
     logger.mark("配置初始化完成");
 
+    // Register the stable Android device ID without blocking local app startup.
+    if (Platform.OS === "android") {
+        void NativeUtils.getDeviceId()
+            .then(deviceId => registerRemoteDevice(deviceId))
+            .catch(error => errorLog("设备登记失败", error));
+    }
+
     // 加载插件
     await PluginManager.setup();
     logger.mark("插件初始化完成");
