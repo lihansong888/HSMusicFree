@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import java.security.MessageDigest
 import android.util.DisplayMetrics
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -24,6 +25,43 @@ class UtilsModule(context: ReactApplicationContext) : ReactContextBaseJavaModule
     private val reactContext: ReactApplicationContext = context;
 
     override fun getName() = "NativeUtils"
+
+    /**
+     * Stable identifier for this app installation scope.
+     * Android ID normally survives uninstall/reinstall for the same device and signing key.
+     */
+    @ReactMethod
+    fun getDeviceName(promise: Promise) {
+        val manufacturer = Build.MANUFACTURER.orEmpty().trim()
+        val model = Build.MODEL.orEmpty().trim()
+        val name = listOf(manufacturer, model)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" ")
+            .ifBlank { "Android 手机" }
+        promise.resolve(name.take(80))
+    }
+
+    @ReactMethod
+    fun getDeviceId(promise: Promise) {
+        try {
+            val androidId = Settings.Secure.getString(
+                reactContext.contentResolver,
+                Settings.Secure.ANDROID_ID
+            )
+            if (androidId.isNullOrBlank()) {
+                promise.reject("DEVICE_ID_UNAVAILABLE", "Android ID is unavailable")
+                return
+            }
+            val input = "hansong-music|$androidId"
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(input.toByteArray(Charsets.UTF_8))
+            val hex = digest.take(16).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            promise.resolve("HS-$hex")
+        } catch (error: Exception) {
+            promise.reject("DEVICE_ID_ERROR", error)
+        }
+    }
 
     @ReactMethod
     fun exitApp() {

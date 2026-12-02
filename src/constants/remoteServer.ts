@@ -9,4 +9,5 @@ export const REMOTE_API = {
     update: `${REMOTE_SERVER_BASE_URL}/musicfree/api/version.json`,
     announcement: `${REMOTE_SERVER_BASE_URL}/musicfree/api/announcement.json`,
     about: `${REMOTE_SERVER_BASE_URL}/musicfree/api/about.json`,
+    device: `${REMOTE_SERVER_BASE_URL}/musicfree/api/device.php`,
 };

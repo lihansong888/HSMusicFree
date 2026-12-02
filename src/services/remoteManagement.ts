@@ -128,3 +128,36 @@ export async function fetchRemoteAboutConfig(): Promise<IRemoteAboutConfig | nul
         return null;
     }
 }
+
+ 
+export interface IDeviceRegistrationResult {
+    deviceId: string;
+    status: "pending" | "approved" | "disabled";
+    isNew: boolean;
+}
+
+export async function registerRemoteDevice(
+    deviceId: string,
+    deviceName = "Android 手机",
+): Promise<IDeviceRegistrationResult | null> {
+    try {
+        const response = await axios.post(REMOTE_API.device, {
+            device_id: deviceId,
+            device_name: deviceName,
+            app: "寒松音乐",
+        }, { timeout: 8000, headers: { "Content-Type": "application/json" } });
+        const data = response.data;
+        if (!data || data.device_id !== deviceId ||
+            !["pending", "approved", "disabled"].includes(data.status)) {
+            return null;
+        }
+        return {
+            deviceId: data.device_id,
+            status: data.status,
+            isNew: data.isNew === true,
+        } as IDeviceRegistrationResult;
+    } catch {
+        // Registration service failure must not prevent local playback.
+        return null;
+    }
+}
