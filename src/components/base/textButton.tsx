@@ -3,12 +3,14 @@ import { Pressable } from "react-native";
 import ThemeText from "./themeText";
 import rpx from "@/utils/rpx";
 import { CustomizedColors } from "@/hooks/useColors";
+import { fontSizeConst } from "@/constants/uiConst";
 
 interface IButtonProps {
     withHorizontalPadding?: boolean;
     style?: any;
     hitSlop?: number;
     children: string;
+    fontSize?: keyof typeof fontSizeConst;
     fontColor?: keyof CustomizedColors;
     onPress?: () => void;
 }
@@ -30,7 +32,7 @@ export default function (props: IButtonProps) {
             onPress={onPress}
             accessible
             accessibilityLabel={children}>
-            <ThemeText fontColor={fontColor}>{children}</ThemeText>
+            <ThemeText fontColor={fontColor} fontSize={props.fontSize}>{children}</ThemeText>
         </Pressable>
     );
 }
