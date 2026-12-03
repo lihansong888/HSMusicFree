@@ -36,9 +36,7 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
     const buttonCount = buttons.length + 1;
     return (
         <Dialog onDismiss={hideDialog} style={{ width, height }}>
-            <Dialog.Title>
-                <ThemeText fontWeight="bold" numberOfLines={1}>{props.title}</ThemeText>
-            </Dialog.Title>
+            <Dialog.Title stringContent>{props.title}</Dialog.Title>
             <View style={styles.body}>
                 {hasImage ? (
                     <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="contain" />
@@ -55,7 +53,6 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
                 {buttons.map((item, index) => (
                     <Button
                         key={index}
-                        fontSize="subTitle"
                         style={styles.button}
                         onPress={() => {
                             hideDialog();
@@ -64,7 +61,7 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
                         {item.name}
                     </Button>
                 ))}
-                <Button fontSize="subTitle" style={styles.button} onPress={hideDialog}>知道了</Button>
+                <Button style={styles.button} onPress={hideDialog}>知道了</Button>
             </View>
         </Dialog>
     );
