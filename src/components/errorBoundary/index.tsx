@@ -1,10 +1,8 @@
 import React, { Component, ReactNode, useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Image, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Platform } from "react-native";
 import DeviceInfo from "react-native-device-info";
 import useColors from "@/hooks/useColors";
 import rpx from "@/utils/rpx";
-import LinkText from "@/components/base/linkText";
-import { ImgAsset } from "@/constants/assetsConst";
 import ThemeText from "@/components/base/themeText";
 
 interface DeviceInfoProps {
@@ -203,66 +201,6 @@ function ErrorFallback({ error, errorInfo }: ErrorFallbackProps) {
                     </View>
                 )}
 
-                {/* 反馈建议 */}
-                <View style={styles.feedbackSection}>
-                    <ThemeText 
-                        fontSize="subTitle" 
-                        fontWeight="bold" 
-                        style={[styles.feedbackTitle, { color: colors.text }]}
-                    >
-                        💌 请帮忙反馈一下这个问题吧
-                    </ThemeText>
-                    
-                    <View style={styles.feedbackOptions}>
-                        {/* GitHub Issue */}
-                        <View style={[styles.feedbackItem, { backgroundColor: colors.card, borderColor: colors.divider }]}>
-                            <ThemeText 
-                                fontSize="content" 
-                                fontWeight="medium"
-                                style={[styles.feedbackLabel, { color: colors.text }]}
-                            >
-                                📝 GitHub Issues (推荐):
-                            </ThemeText>
-                            <LinkText 
-                                fontSize="content"
-                                linkTo="https://github.com/maotoumao/MusicFree/issues"
-                                style={styles.link}
-                            >
-                                https://github.com/maotoumao/MusicFree/issues
-                            </LinkText>
-                            <ThemeText 
-                                fontSize="description" 
-                                style={[styles.feedbackHint, { color: colors.textSecondary }]}
-                            >
-                                点击链接或复制粘贴到浏览器打开
-                            </ThemeText>
-                        </View>
-
-                        {/* 微信公众号 */}
-                        <View style={[styles.feedbackItem, { backgroundColor: colors.card, borderColor: colors.divider }]}>
-                            <ThemeText 
-                                fontSize="content" 
-                                fontWeight="medium"
-                                style={[styles.feedbackLabel, { color: colors.text }]}
-                            >
-                                💬 微信公众号【一只猫头猫】:
-                            </ThemeText>
-                            <View style={styles.qrCodeContainer}>
-                                <Image 
-                                    source={ImgAsset.wechatChannel} 
-                                    style={styles.qrCode}
-                                    resizeMode="contain"
-                                />
-                                <ThemeText 
-                                    fontSize="description" 
-                                    style={[styles.qrCodeHint, { color: colors.textSecondary }]}
-                                >
-                                    扫描二维码关注公众号反馈
-                                </ThemeText>
-                            </View>
-                        </View>
-                    </View>
-                </View>
             </ScrollView>
         </View>
     );

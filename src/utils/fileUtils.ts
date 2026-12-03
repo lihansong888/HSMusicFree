@@ -14,7 +14,7 @@ import { errorLog } from "./log";
 import path from "path-browserify";
 import resolveAssetSource from "react-native/Libraries/Image/resolveAssetSource";
 
-const galleryBasePath = `${PicturesDirectoryPath}/MusicFree/`;
+const galleryBasePath = `${PicturesDirectoryPath}/寒松音乐/`;
 
 /**
  * 将图片保存到相册
