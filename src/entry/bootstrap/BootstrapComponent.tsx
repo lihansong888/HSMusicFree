@@ -46,6 +46,7 @@ export function BootstrapComponent() {
                 showDialog("RemoteAnnouncementDialog", {
                     title: announcement.title,
                     content: announcement.content,
+                    image_url: announcement.image_url,
                     buttons: announcement.buttons ?? [],
                 });
             };

@@ -15,6 +15,7 @@ export interface IRemoteAnnouncement {
     enabled: boolean;
     title: string;
     content: string;
+    image_url?: string;
     buttons?: Array<{
         name: string;
         url: string;
