@@ -69,7 +69,7 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
 
 const styles = StyleSheet.create({
     body: { flex: 1, flexDirection: "row", paddingHorizontal: rpx(24) },
-    image: { width: "40%", height: "100%", marginRight: rpx(20) },
+    image: { width: "35%", height: "100%", marginRight: rpx(20) },
     textArea: { flex: 1 },
     text: { lineHeight: rpx(40) },
     buttons: {
