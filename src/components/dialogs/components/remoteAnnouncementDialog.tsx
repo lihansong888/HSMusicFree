@@ -28,10 +28,11 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
     const hasImage = /^https?:\/\//i.test(imageUrl);
 
     // 版式：标题居中，左图右文，按钮分布在下方左、中、右。
-    // 弹窗固定 4:3 宽高比，按屏幕大小缩放，横屏和平板上也不会超出屏幕。
+    // 高度按屏幕大小缩放，宽度在 4:3 基础上加宽 15%，最多占屏幕宽度的 92%。
     const window = useWindowDimensions();
-    const width = Math.min(window.width * 0.8, window.height * 0.7 * (4 / 3), 460);
-    const height = width * 0.75;
+    const baseWidth = Math.min(window.width * 0.8, window.height * 0.7 * (4 / 3), 460);
+    const height = baseWidth * 0.75;
+    const width = Math.min(baseWidth * 1.15, window.width * 0.92);
     const buttonCount = buttons.length + 1;
     return (
         <Dialog onDismiss={hideDialog} style={{ width, height }}>
