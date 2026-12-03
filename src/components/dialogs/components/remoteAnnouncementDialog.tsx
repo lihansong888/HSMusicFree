@@ -3,7 +3,7 @@ import { Image, ScrollView, StyleSheet, View } from "react-native";
 import ThemeText from "@/components/base/themeText";
 import Button from "@/components/base/textButton";
 import openUrl from "@/utils/openUrl";
-import rpx, { vh } from "@/utils/rpx";
+import rpx from "@/utils/rpx";
 import Dialog from "./base";
 import { hideDialog } from "../useDialog";
 
@@ -24,36 +24,50 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
         .filter(item => item.show !== false && item.name && /^https?:\/\//i.test(item.url))
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
+    const imageUrl = props.image_url?.trim() ?? "";
+    const hasImage = /^https?:\/\//i.test(imageUrl);
+
+    // 版式：标题居中，左图右文，按钮在下方
     return (
         <Dialog onDismiss={hideDialog}>
             <Dialog.Title stringContent>{props.title}</Dialog.Title>
-            <ScrollView style={styles.content}>
-                {props.image_url && /^https?:\/\//i.test(props.image_url.trim()) ? (
-                    <Image source={{ uri: props.image_url.trim() }} style={styles.image} resizeMode="contain" />
+            <View style={styles.body}>
+                {hasImage ? (
+                    <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="contain" />
                 ) : null}
-                <ThemeText style={styles.text}>{props.content}</ThemeText>
-            </ScrollView>
-            {buttons.length > 0 ? (
-                <View style={styles.buttons}>
-                    {buttons.map((item, index) => (
-                        <Button key={index} style={styles.button} onPress={() => {
-                                hideDialog();
-                                openUrl(item.url);
-                            }}>
-                            {item.name}
-                        </Button>
-                    ))}
-                </View>
-            ) : null}
-            <Dialog.Actions actions={[{ title: "知道了", type: "primary", onPress: hideDialog }]} />
+                <ScrollView style={styles.textArea}>
+                    <ThemeText style={styles.text}>{props.content}</ThemeText>
+                </ScrollView>
+            </View>
+            <View style={styles.buttons}>
+                {buttons.map((item, index) => (
+                    <Button
+                        key={index}
+                        style={styles.button}
+                        onPress={() => {
+                            hideDialog();
+                            openUrl(item.url);
+                        }}>
+                        {item.name}
+                    </Button>
+                ))}
+                <Button style={styles.button} onPress={hideDialog}>知道了</Button>
+            </View>
         </Dialog>
     );
 }
 
 const styles = StyleSheet.create({
-    image: { width: "100%", height: rpx(320), marginBottom: rpx(16) },
-    content: { maxHeight: vh(50), paddingHorizontal: rpx(26) },
-    text: { lineHeight: rpx(42) },
-    buttons: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: rpx(20), paddingTop: rpx(12) },
-    button: { marginHorizontal: rpx(6), marginVertical: rpx(6) },
+    body: { flexDirection: "row", paddingHorizontal: rpx(24), paddingVertical: rpx(12) },
+    image: { width: rpx(220), height: rpx(280), marginRight: rpx(20) },
+    textArea: { flex: 1, maxHeight: rpx(280) },
+    text: { lineHeight: rpx(40) },
+    buttons: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        paddingHorizontal: rpx(20),
+        paddingVertical: rpx(16),
+    },
+    button: { marginHorizontal: rpx(8), marginVertical: rpx(6) },
 });

@@ -372,6 +372,7 @@ uasort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)(
 <p class="hint">不需要填写 JSON。按下面的表单编辑，保存后 APP“关于”页面只显示这里设置的内容。图片支持直接上传（单张最大 5 MB），链接填写公开访问的 HTTP(S) 地址。</p>
 <form id="aboutForm" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_about"><input type="hidden" id="aboutJson" name="about_json">
 <label class="check"><input id="aboutEnabled" type="checkbox" <?=!empty($aboutData['enabled'])?'checked':''?>>启用自定义关于页面</label>
+<p class="hint">未启用时，APP 关于页保留版式但内容为空（仅显示应用图标和开源出处）。</p>
 <div class="field"><label>头像图片地址（可留空）</label><input id="aboutAvatar" type="text" value="<?=h($aboutData['header']['avatar']??'')?>" placeholder="https://example.com/avatar.jpg"><input type="file" name="about_avatar_image" accept="image/jpeg,image/png,image/webp,image/gif"><p class="hint">可直接上传 JPG、PNG、WEBP 或 GIF，单张不超过 5 MB。</p></div>
 <div class="field"><label>名称 / 简介</label><input id="aboutName" type="text" value="<?=h($aboutData['header']['name']??'')?>" placeholder="例如：寒松音乐"></div>
 <div class="field"><div class="section-title"><label>联系信息</label><button type="button" class="secondary" onclick="addAboutContact()">＋ 添加联系信息</button></div><div id="aboutContacts"></div><p class="hint">例如：名称填“官方网站”，内容填“寒松音乐官网”，网址填写点击后要打开的链接。网址可以不填。</p></div>
