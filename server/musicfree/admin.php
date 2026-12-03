@@ -6,6 +6,8 @@ auth_start_session();
 $base = __DIR__;
 $apiDir = $base . '/api';
 $uploadDir = $base . '/uploads';
+if (!is_dir($apiDir)) mkdir($apiDir, 0755, true);
+if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
 
 // 补齐首次部署缺少的默认配置，已有文件不覆盖
 foreach (glob($base . '/defaults/*.json') ?: [] as $default) {
@@ -18,8 +20,6 @@ try {
     http_response_code(500);
     exit($error->getMessage());
 }
-if (!is_dir($apiDir)) mkdir($apiDir, 0755, true);
-if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
 
 function write_file_atomic(string $path, string $contents): void {
     $temporaryPath = $path . '.tmp.' . bin2hex(random_bytes(8));
@@ -38,6 +38,12 @@ function read_json_file(string $path, array $fallback): array {
     if (!is_file($path)) return $fallback;
     $data = json_decode((string)file_get_contents($path), true);
     return is_array($data) ? $data : $fallback;
+}
+function read_devices(string $path): array {
+    if (!is_file($path)) return [];
+    $data = json_decode((string)file_get_contents($path), true);
+    if (!is_array($data) || !is_array($data['devices'] ?? null)) throw new RuntimeException('设备记录文件损坏，请检查 api/.devices.json。');
+    return $data['devices'];
 }
 function write_json_file(string $path, array $data): void {
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
@@ -75,11 +81,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$loggedIn) throw new RuntimeException('请先登录。');
             csrf_check();
             $action = (string)($_POST['action'] ?? '');
+
             if (!empty($config['must_change']) && $action !== 'change_password') {
                 throw new RuntimeException('请先修改初始密码。');
             }
 
-            if ($action === 'save_plugins') {
+            if ($action === 'set_device_status' || $action === 'delete_device') {
+                $deviceId = (string)($_POST['device_id'] ?? '');
+                if (!preg_match('/^HS-[a-f0-9]{32}$/', $deviceId)) throw new RuntimeException('设备编号无效。');
+                $lock = fopen($apiDir . '/.devices.lock', 'c');
+                if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('设备列表正忙，请稍后重试。');
+                try {
+                    $all = read_devices($apiDir . '/.devices.json');
+                    if (!isset($all[$deviceId])) throw new RuntimeException('找不到这台设备，请刷新页面。');
+                    if ($action === 'delete_device') {
+                        if (($all[$deviceId]['status'] ?? '') !== 'pending') throw new RuntimeException('只能删除待审核的记录。');
+                        unset($all[$deviceId]);
+                        $message = '记录已删除。';
+                    } else {
+                        $enable = isset($_POST['device_enabled']);
+                        $all[$deviceId]['status'] = $enable ? 'approved' : 'disabled';
+                        $all[$deviceId]['updated_at'] = gmdate('c');
+                        $message = $enable ? '已开放该设备使用。' : '已锁定该设备。';
+                    }
+                    write_json_file($apiDir . '/.devices.json', ['devices' => $all]);
+                } finally {
+                    flock($lock, LOCK_UN);
+                    fclose($lock);
+                }
+            } elseif ($action === 'save_plugins') {
                 $raw = (string)($_POST['plugins_json'] ?? '');
                 $data = json_decode($raw, true);
                 if (!is_array($data) || !isset($data['plugins']) || !is_array($data['plugins'])) {
@@ -110,19 +140,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $validUrl = function($url) {
                     return is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && preg_match('~^https?://~i', $url);
                 };
+                $saveAboutImage = function($file, $prefix) use ($uploadDir) {
+                    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+                    if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) throw new RuntimeException('关于页面图片上传失败。');
+                    if (($file['size'] ?? 0) > 5 * 1024 * 1024) throw new RuntimeException('关于页面单张图片不能超过 5 MB。');
+                    $imageInfo = @getimagesize($file['tmp_name']);
+                    if (!$imageInfo || !in_array($imageInfo['mime'] ?? '', ['image/jpeg','image/png','image/webp','image/gif'], true)) throw new RuntimeException('关于页面图片仅支持 JPG、PNG、WEBP 或 GIF。');
+                    $extension = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'][$imageInfo['mime']];
+                    $filename = $prefix . '-' . bin2hex(random_bytes(8)) . '.' . $extension;
+                    if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $filename)) throw new RuntimeException('图片保存失败，请检查 uploads 目录权限。');
+                    $host = strtolower((string)parse_url('https://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+                    if ($host === '') throw new RuntimeException('无法识别当前网站域名。');
+                    return 'https://' . $host . '/musicfree/uploads/' . rawurlencode($filename);
+                };
+                $avatarUpload = $saveAboutImage($_FILES['about_avatar_image'] ?? null, 'about-avatar');
+                if ($avatarUpload !== null) $data['header']['avatar'] = $avatarUpload;
                 if (!empty($data['header']['avatar']) && !$validUrl($data['header']['avatar'])) {
                     throw new RuntimeException('头像必须填写有效的 HTTP(S) 图片地址。');
                 }
                 if (isset($data['header']['contacts'])) {
                     if (!is_array($data['header']['contacts'])) throw new RuntimeException('header.contacts 必须是数组。');
+                    $contacts = [];
                     foreach ($data['header']['contacts'] as $i => $contact) {
-                        if (!is_array($contact) || empty($contact['label']) || !isset($contact['value'])) {
-                            throw new RuntimeException('第 ' . ($i + 1) . ' 个联系信息缺少 label 或 value。');
+                        if (!is_array($contact)) {
+                            throw new RuntimeException('第 ' . ($i + 1) . ' 个联系信息格式无效。');
+                        }
+                        $label = trim((string)($contact['label'] ?? ''));
+                        $value = trim((string)($contact['value'] ?? ''));
+                        // 忽略编辑器中未填写的空白行，避免空模板阻止保存。
+                        if ($label === '' && $value === '') continue;
+                        if ($label === '' || $value === '') {
+                            throw new RuntimeException('第 ' . ($i + 1) . ' 个联系信息请同时填写 label 和 value。');
                         }
                         if (!empty($contact['url']) && !$validUrl($contact['url'])) {
                             throw new RuntimeException('第 ' . ($i + 1) . ' 个联系信息的网址无效。');
                         }
+                        $contact['label'] = $label;
+                        $contact['value'] = $value;
+                        $contacts[] = $contact;
                     }
+                    $data['header']['contacts'] = $contacts;
                 }
                 $allowedTypes = ['heading', 'text', 'link', 'image', 'divider'];
                 foreach ($data['body'] as $i => $block) {
@@ -135,17 +192,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($block['type'] === 'link' && (empty($block['label']) || !$validUrl($block['url'] ?? null))) {
                         throw new RuntimeException('正文第 ' . ($i + 1) . ' 项链接需要 label 和有效 HTTP(S) url。');
                     }
-                    if ($block['type'] === 'image' && !$validUrl($block['url'] ?? null)) {
-                        throw new RuntimeException('正文第 ' . ($i + 1) . ' 项图片需要有效 HTTP(S) 图片地址。');
+                    if ($block['type'] === 'image') {
+                        $file = $_FILES['about_block_image'] ?? null;
+                        $blockUpload = null;
+                        if (is_array($file) && isset($file['error'][$i]) && $file['error'][$i] !== UPLOAD_ERR_NO_FILE) {
+                            $blockUpload = ['name'=>$file['name'][$i] ?? '', 'type'=>$file['type'][$i] ?? '', 'tmp_name'=>$file['tmp_name'][$i] ?? '', 'error'=>$file['error'][$i], 'size'=>$file['size'][$i] ?? 0];
+                        }
+                        $uploadedUrl = $saveAboutImage($blockUpload, 'about-content');
+                        if ($uploadedUrl !== null) $data['body'][$i]['url'] = $uploadedUrl;
+                        if (!$validUrl($data['body'][$i]['url'] ?? null)) throw new RuntimeException('正文第 ' . ($i + 1) . ' 项图片请上传图片或填写有效 HTTP(S) 图片地址。');
                     }
                 }
-                write_file_atomic($apiDir . '/about.json', rtrim($raw) . "\n");
+                write_file_atomic($apiDir . '/about.json', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
                 $message = '关于页面配置已保存。APP 下次打开关于页面时会读取新内容。';
             } elseif ($action === 'save_announcement') {
                 $announcementTitle = trim((string)($_POST['announcement_title'] ?? ''));
                 $announcementContent = trim((string)($_POST['announcement_content'] ?? ''));
                 if (isset($_POST['announcement_enabled']) && ($announcementTitle === '' || $announcementContent === '')) {
                     throw new RuntimeException('发布公告前，请填写公告标题和正文。');
+                }
+                $imageUrl = trim((string)($_POST['announcement_image_url'] ?? ''));
+                if (!empty($_FILES['announcement_image']['name'])) {
+                    $upload = $_FILES['announcement_image'];
+                    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                        throw new RuntimeException('公告图片上传失败。');
+                    }
+                    if (($upload['size'] ?? 0) > 5 * 1024 * 1024) {
+                        throw new RuntimeException('公告图片不能超过 5 MB。');
+                    }
+                    $imageInfo = @getimagesize($upload['tmp_name']);
+                    if (!$imageInfo || !in_array($imageInfo['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+                        throw new RuntimeException('公告图片仅支持 JPG、PNG、WEBP 或 GIF。');
+                    }
+                    $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$imageInfo['mime']];
+                    $filename = 'announcement-' . bin2hex(random_bytes(8)) . '.' . $extension;
+                    if (!move_uploaded_file($upload['tmp_name'], $uploadDir . '/' . $filename)) {
+                        throw new RuntimeException('无法保存公告图片，请检查 uploads 目录权限。');
+                    }
+                    $host = strtolower((string)parse_url('https://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+                    if ($host === '') throw new RuntimeException('无法识别当前网站域名。');
+                    $imageUrl = 'https://' . $host . '/musicfree/uploads/' . rawurlencode($filename);
+                }
+                if ($imageUrl !== '' && (!filter_var($imageUrl, FILTER_VALIDATE_URL) || !preg_match('/^https?:\\/\\//i', $imageUrl))) {
+                    throw new RuntimeException('公告图片地址必须是有效的 HTTP(S) 地址。');
                 }
                 $buttons = [];
                 $names = $_POST['button_name'] ?? [];
@@ -170,6 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'enabled' => isset($_POST['announcement_enabled']),
                     'title' => $announcementTitle,
                     'content' => $announcementContent,
+                    'image_url' => $imageUrl,
                     'buttons' => $buttons,
                 ]);
                 $message = '公告设置已保存。';
@@ -237,9 +327,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($loggedIn && empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(24));
 $csrf = $_SESSION['csrf'] ?? '';
 $pluginsRaw = is_file($apiDir . '/plugins.json') ? (string)file_get_contents($apiDir . '/plugins.json') : "{\n    \"desc\": \"0.2.0\",\n    \"plugins\": []\n}";
-$announcement = read_json_file($apiDir . '/announcement.json', ['enabled' => false, 'title' => '', 'content' => '', 'buttons' => []]);
+$announcement = read_json_file($apiDir . '/announcement.json', ['enabled' => false, 'title' => '', 'content' => '', 'image_url' => '', 'buttons' => []]);
 $aboutRaw = is_file($apiDir . '/about.json') ? (string)file_get_contents($apiDir . '/about.json') : '{"enabled":false,"header":{"avatar":"","name":"","contacts":[]},"body":[]}';
+$aboutData = json_decode($aboutRaw, true);
+if (!is_array($aboutData)) $aboutData = ['enabled'=>false, 'header'=>['avatar'=>'','name'=>'','contacts'=>[]], 'body'=>[]];
+$aboutData['header'] = is_array($aboutData['header'] ?? null) ? $aboutData['header'] : [];
+$aboutData['header']['contacts'] = is_array($aboutData['header']['contacts'] ?? null) ? $aboutData['header']['contacts'] : [];
+$aboutData['body'] = is_array($aboutData['body'] ?? null) ? $aboutData['body'] : [];
 $update = read_json_file($apiDir . '/version.json', ['published' => false, 'version' => '0.6.2', 'changeLog' => [], 'download' => []]);
+$devices = [];
+try {
+    $devices = read_devices($apiDir . '/.devices.json');
+} catch (RuntimeException $e) {
+    $error = $e->getMessage();
+}
+uasort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)($a['last_seen'] ?? '')));
 ?>
 <!doctype html>
 <html lang="zh-CN">
@@ -249,11 +351,11 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 <title>寒松音乐管理后台</title>
 <style>
 :root{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#20242b;background:#f3f5f8}
-*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}h1{font-size:24px;margin:0}h2{font-size:19px;margin:0 0 16px}.card{background:#fff;border:1px solid #e4e8ee;border-radius:14px;padding:22px;margin:16px 0;box-shadow:0 3px 14px #15223808}.hint{color:#6c7583;font-size:13px;line-height:1.7}.field{margin:14px 0}label{display:block;font-weight:600;margin-bottom:7px}input[type=text],input[type=password],input[type=file],textarea{width:100%;padding:11px 12px;border:1px solid #ccd3dd;border-radius:8px;font:inherit;background:#fff}textarea{min-height:120px;resize:vertical;font-family:ui-monospace,Consolas,monospace}button,.btn{border:0;border-radius:8px;padding:10px 16px;background:#2563eb;color:white;font:inherit;cursor:pointer}button.secondary{background:#e9edf3;color:#263244}button.danger{background:#b42318}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:8px;background:#eaf7ef;color:#17643a;margin:12px 0}.error{background:#fff0ef;color:#a32318}.check{display:flex;align-items:center;gap:9px;font-weight:500}.check input{width:18px;height:18px}.button-row{display:grid;grid-template-columns:1fr 2fr 80px 80px auto;gap:8px;align-items:center;margin:8px 0}.button-row input{min-width:0;padding:9px;border:1px solid #ccd3dd;border-radius:7px}.section-title{display:flex;justify-content:space-between;align-items:center}.status{font-size:13px;color:#667085}@media(max-width:650px){body{padding:12px}.card{padding:16px}.button-row{grid-template-columns:1fr 1fr}.button-row .wide{grid-column:1/-1}}
+*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}h1{font-size:24px;margin:0}h2{font-size:19px;margin:0 0 16px}.card{background:#fff;border:1px solid #e4e8ee;border-radius:14px;padding:22px;margin:16px 0;box-shadow:0 3px 14px #15223808}.hint{color:#6c7583;font-size:13px;line-height:1.7}.field{margin:14px 0}label{display:block;font-weight:600;margin-bottom:7px}input[type=text],input[type=password],input[type=file],textarea{width:100%;padding:11px 12px;border:1px solid #ccd3dd;border-radius:8px;font:inherit;background:#fff}textarea{min-height:120px;resize:vertical;font-family:ui-monospace,Consolas,monospace}button,.btn{border:0;border-radius:8px;padding:10px 16px;background:#2563eb;color:white;font:inherit;cursor:pointer}button.secondary{background:#e9edf3;color:#263244}button.danger{background:#b42318}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:8px;background:#eaf7ef;color:#17643a;margin:12px 0}.error{background:#fff0ef;color:#a32318}.check{display:flex;align-items:center;gap:9px;font-weight:500}.check input{width:18px;height:18px}.button-row{display:grid;grid-template-columns:1fr 2fr 80px 80px auto;gap:8px;align-items:center;margin:8px 0}.button-row input{min-width:0;padding:9px;border:1px solid #ccd3dd;border-radius:7px}.section-title{display:flex;justify-content:space-between;align-items:center}.status{font-size:13px;color:#667085}.about-row,.about-block{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #edf0f4}.about-row input{flex:1;min-width:150px;padding:9px;border:1px solid #ccd3dd;border-radius:7px}.about-block>select{min-width:120px;padding:9px;border:1px solid #ccd3dd;border-radius:7px}.about-fields{display:flex;gap:8px;flex:1;flex-wrap:wrap}.about-fields input,.about-fields textarea{flex:1;min-width:150px;padding:9px;border:1px solid #ccd3dd;border-radius:7px}.about-fields [hidden]{display:none!important}.about-block button,.about-row button{padding:8px 11px}@media(max-width:650px){body{padding:12px}.card{padding:16px}.button-row{grid-template-columns:1fr 1fr}.button-row .wide{grid-column:1/-1}}
 </style>
 </head>
 <body><main class="wrap">
-<div class="top"><div><h1>寒松音乐管理后台</h1><div class="hint">寒松音乐 · 插件配置 · 关于页面 · 公告 · 软件更新</div></div>
+<div class="top"><div><h1>寒松音乐管理后台</h1><div class="hint">寒松音乐 · 插件配置 · 关于页面 · 公告 · 设备授权 · 软件更新</div></div>
 <?php if ($loggedIn): ?><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="logout"><button class="secondary">退出登录</button></form><?php endif; ?></div>
 <?php if ($message): ?><div class="notice"><?=h($message)?></div><?php endif; ?>
 <?php if ($error): ?><div class="notice error"><?=h($error)?></div><?php endif; ?>
@@ -267,23 +369,41 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 <form id="pluginsForm" method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_plugins"><div class="field"><textarea id="pluginsJson" name="plugins_json" rows="22" spellcheck="false"><?=h($pluginsRaw)?></textarea></div><button>校验并保存插件配置</button></form></section>
 
 <section class="card"><h2>二、关于页面自定义</h2>
-<p class="hint">保留 APP 原有关于页面布局和横竖屏适配。启用后标题显示为“关于”，内容由此处配置。可添加作者头像、联系信息、文字段落、小标题、图片、超链接和分隔线。图片及链接填写公开可访问的 HTTP(S) 地址。</p>
-<form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_about">
-<div class="field"><textarea name="about_json" rows="24" spellcheck="false"><?=h($aboutRaw)?></textarea></div>
-<button>校验并保存关于页面</button>
+<p class="hint">不需要填写 JSON。按下面的表单编辑，保存后 APP“关于”页面只显示这里设置的内容。图片支持直接上传（单张最大 5 MB），链接填写公开访问的 HTTP(S) 地址。</p>
+<form id="aboutForm" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_about"><input type="hidden" id="aboutJson" name="about_json">
+<label class="check"><input id="aboutEnabled" type="checkbox" <?=!empty($aboutData['enabled'])?'checked':''?>>启用自定义关于页面</label>
+<div class="field"><label>头像图片地址（可留空）</label><input id="aboutAvatar" type="text" value="<?=h($aboutData['header']['avatar']??'')?>" placeholder="https://example.com/avatar.jpg"><input type="file" name="about_avatar_image" accept="image/jpeg,image/png,image/webp,image/gif"><p class="hint">可直接上传 JPG、PNG、WEBP 或 GIF，单张不超过 5 MB。</p></div>
+<div class="field"><label>名称 / 简介</label><input id="aboutName" type="text" value="<?=h($aboutData['header']['name']??'')?>" placeholder="例如：寒松音乐"></div>
+<div class="field"><div class="section-title"><label>联系信息</label><button type="button" class="secondary" onclick="addAboutContact()">＋ 添加联系信息</button></div><div id="aboutContacts"></div><p class="hint">例如：名称填“官方网站”，内容填“寒松音乐官网”，网址填写点击后要打开的链接。网址可以不填。</p></div>
+<div class="field"><div class="section-title"><label>页面正文内容</label><button type="button" class="secondary" onclick="addAboutBlock()">＋ 添加内容</button></div><div id="aboutBlocks"></div><p class="hint">每项可选择小标题、文字、链接、图片或分隔线；可拖动排序（使用上移/下移按钮）。</p></div>
+<div class="row"><button type="submit">保存关于页面</button><span class="status">保存后重新打开 APP 的“关于”页面即可读取。</span></div>
 </form>
-<p class="hint">配置说明：header.avatar 为头像图片网址；header.name 为作者/介绍；header.contacts 为联系资料数组（label、value、可选 url）。body 按顺序展示，支持 heading（标题）、text（文字，可设 bold:true）、link（链接）、image（图片，可设 caption）、divider（分隔线）。enabled 设置为 true 后生效。</p>
+<script type="application/json" id="aboutInitial"><?=json_encode($aboutData, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?></script>
 </section>
 
-<section class="card"><h2>三、公告管理</h2><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_announcement">
+<section class="card"><h2>三、公告管理</h2><p class="hint">支持一张公告主图、公告标题和正文；图片可上传（最大 5 MB）或填写已有图片 URL。按钮可任意添加、单独隐藏、排序和删除。隐藏按钮仍保留在配置中。</p><form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_announcement">
 <label class="check"><input type="checkbox" name="announcement_enabled" value="1" <?=!empty($announcement['enabled'])?'checked':''?>> 发布公告（关闭后 APP 不弹出）</label>
 <div class="field"><label>公告标题</label><input type="text" name="announcement_title" value="<?=h($announcement['title']??'')?>"></div>
 <div class="field"><label>公告正文</label><textarea name="announcement_content" rows="6"><?=h($announcement['content']??'')?></textarea></div>
+<div class="field"><label>公告图片（可选，单张）</label><input type="file" name="announcement_image" accept="image/jpeg,image/png,image/webp,image/gif"><div class="hint">上传新图片会自动生成公开图片地址；不上传则可使用下方图片 URL。</div></div>
+<div class="field"><label>公告图片 URL（可选）</label><input type="text" name="announcement_image_url" value="<?=h($announcement['image_url']??'')?> " placeholder="https://example.com/announcement.jpg"></div>
 <div class="field"><div class="section-title"><label>公告按钮</label><button type="button" class="secondary" onclick="addButton()">＋ 添加按钮</button></div><div id="buttons">
 <?php foreach (($announcement['buttons']??[]) as $i=>$b): ?><div class="button-row"><input class="wide" name="button_name[<?=$i?>]" placeholder="按钮名称" value="<?=h($b['name']??'')?>"><input class="wide" name="button_url[<?=$i?>]" placeholder="https://..." value="<?=h($b['url']??'')?>"><label class="check"><input type="checkbox" name="button_show[<?=$i?>]" value="1" <?=($b['show']??true)?'checked':''?>>显示</label><input name="button_order[<?=$i?>]" type="text" value="<?=h($b['order']??$i)?>" placeholder="排序"><button type="button" class="danger" onclick="this.parentNode.remove()">删除</button></div><?php endforeach; ?>
 </div></div><button>保存公告</button></form></section>
 
-<section class="card"><h2>四、软件更新</h2><p class="hint">上传 APK 并发布后，APP 的自动检查和侧边栏“检查更新”都会读取此处。撤回发布不会删除已上传的 APK。</p>
+<section class="card"><h2>四、设备授权</h2>
+<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认锁定；打开开关允许使用，关闭即锁定。重装通常不会新增记录。</p>
+<?php if (empty($devices)): ?><p class="status">暂时没有设备记录。</p><?php else: ?>
+<?php foreach ($devices as $deviceId => $device): $status = (string)($device['status'] ?? 'pending'); ?>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf0f4;flex-wrap:wrap">
+<div style="min-width:220px;flex:1"><strong><?=h($device['device_name'] ?? '未知设备')?></strong> <span class="status"><?= $status === 'approved' ? '已授权' : ($status === 'disabled' ? '已锁定' : '待审核') ?></span><div class="hint">设备编号：<?=h($deviceId)?></div><div class="hint">首次登记：<?=h($device['created_at'] ?? '未知')?> · 最后活跃：<?=h($device['last_seen'] ?? '未知')?></div></div>
+<form method="post" style="display:flex;align-items:center;gap:9px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="set_device_status"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><label class="check"><input type="checkbox" name="device_enabled" value="1" onchange="this.form.submit()" <?=$status === 'approved' ? 'checked' : ''?>>允许使用</label></form>
+<?php if ($status === 'pending'): ?><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="delete_device"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><button class="danger">删除</button></form><?php endif; ?>
+</div>
+<?php endforeach; endif; ?>
+</section>
+
+<section class="card"><h2>五、软件更新</h2><p class="hint">上传 APK 并发布后，APP 的自动检查和侧边栏“检查更新”都会读取此处。撤回发布不会删除已上传的 APK。</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_update">
 <div class="field"><label>版本号</label><input type="text" name="version" value="<?=h($update['version']??'0.6.2')?>" required></div>
 <div class="field"><label>更新说明（每行一条）</label><textarea name="change_log" rows="4"><?=h(implode("\n",$update['changeLog']??[]))?></textarea></div>
@@ -291,11 +411,9 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 <label class="check"><input type="checkbox" name="update_published" value="1" <?=!empty($update['published'])?'checked':''?>> 发布此版本更新</label>
 <div class="row" style="margin-top:14px"><button>保存软件更新设置</button><span class="status">当前状态：<?=!empty($update['published'])?'已发布':'未发布 / 已撤回'?></span></div></form></section>
 
-<section class="card"><h2>五、应用信息</h2><div class="field"><label>软件名称</label><input type="text" value="寒松音乐" readonly></div><div class="field"><label>Android 包名</label><input type="text" value="com.hansong.music" readonly></div><p class="hint">以上信息对应当前定制版 APP。修改软件名称或包名需要重新构建 APP；后台显示此信息不会自动修改已安装应用，也不会自动生成设备绑定记录。</p></section>
+<section class="card"><h2>六、应用信息</h2><div class="field"><label>软件名称</label><input type="text" value="寒松音乐" readonly></div><div class="field"><label>Android 包名</label><input type="text" value="com.hansong.music" readonly></div><p class="hint">以上信息对应当前定制版 APP。修改软件名称或包名需要重新构建 APP；后台显示此信息不会自动修改已安装应用，设备授权记录由 APP 首次联网时自动登记。</p></section>
 
-<section class="card"><h2>六、设备授权管理</h2><p class="hint">查看首次登记的手机、批准授权或停用设备。正常卸载重装会匹配原设备记录，不会新增重复设备。</p><a class="btn" href="devices.php">打开设备授权管理</a></section>
-
-<section class="card"><h2>七、基本设置</h2><p class="hint">服务器接口运行方式：静态 JSON + PHP 管理页面，无需数据库。PHP 版本：<?=h(PHP_VERSION)?>；插件配置文件：<?=is_writable($apiDir.'/plugins.json')?'可写':'请检查 api 目录权限'?>。</p>
+<section class="card"><h2>七、基本设置</h2><p class="hint">服务器接口运行方式：JSON 文件 + PHP 管理页面，无需数据库。PHP 版本：<?=h(PHP_VERSION)?>；插件配置文件：<?=is_writable($apiDir.'/plugins.json')?'可写':'请检查 api 目录权限'?>。</p>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="change_password">
 <div class="field"><label>当前密码</label><input type="password" name="old_password" required></div><div class="field"><label>新密码（至少 8 位）</label><input type="password" name="new_password" minlength="8" required></div><button>修改后台密码</button></form></section>
 <?php endif; ?>
@@ -320,6 +438,49 @@ document.getElementById('pluginsForm')?.addEventListener('submit',function(event
         }
         alert('JSON 格式错误：'+detail);
     }
+});
+const aboutInitial=JSON.parse(document.getElementById('aboutInitial')?.textContent||'{}');
+function makeAboutInput(placeholder,value=''){const input=document.createElement('input');input.type='text';input.placeholder=placeholder;input.value=value||'';return input;}
+function addAboutContact(item={}) {
+ const row=document.createElement('div');row.className='about-row';
+ const label=makeAboutInput('名称，例如：官方网站',item.label);
+ const value=makeAboutInput('显示内容，例如：寒松音乐官网',item.value);
+ const url=makeAboutInput('跳转网址（可选）',item.url);
+ const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='删除';del.onclick=()=>row.remove();
+ row.append(label,value,url,del);document.getElementById('aboutContacts').appendChild(row);
+}
+function addAboutBlock(item={type:'text'}) {
+ const row=document.createElement('div');row.className='about-block';
+ const type=document.createElement('select');
+ [['heading','小标题'],['text','文字段落'],['link','超链接'],['image','图片'],['divider','分隔线']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;type.appendChild(o);});
+ type.value=item.type||'text';
+ const text=document.createElement('textarea');text.placeholder='填写标题或正文内容';text.value=item.text||'';text.rows=3;
+ const label=makeAboutInput('链接显示名称',item.label);
+ const url=makeAboutInput('图片或链接的网址',item.url);
+ const caption=makeAboutInput('图片说明（可选）',item.caption);
+ const imageFile=document.createElement('input');imageFile.type='file';imageFile.accept='image/jpeg,image/png,image/webp,image/gif';imageFile.title='上传图片，最大 5 MB';
+ const boldWrap=document.createElement('label');boldWrap.className='check';const bold=document.createElement('input');bold.type='checkbox';bold.checked=!!item.bold;boldWrap.append(bold,document.createTextNode('加粗文字'));
+ const up=document.createElement('button');up.type='button';up.className='secondary';up.textContent='上移';up.onclick=()=>{if(row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);};
+ const down=document.createElement('button');down.type='button';down.className='secondary';down.textContent='下移';down.onclick=()=>{if(row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);};
+ const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='删除';del.onclick=()=>row.remove();
+ const fields=document.createElement('div');fields.className='about-fields';fields.append(text,label,url,caption,boldWrap,imageFile);
+ const refresh=()=>{const t=type.value;text.hidden=!(t==='heading'||t==='text');label.hidden=t!=='link';url.hidden=!(t==='link'||t==='image');caption.hidden=t!=='image';boldWrap.hidden=t!=='text';imageFile.hidden=t!=='image';};
+ type.onchange=refresh;row.append(type,fields,up,down,del);document.getElementById('aboutBlocks').appendChild(row);refresh();
+}
+(aboutInitial.header?.contacts||[]).forEach(addAboutContact);
+(aboutInitial.body||[]).forEach(addAboutBlock);
+document.getElementById('aboutForm')?.addEventListener('submit',function(){
+ const contacts=[...document.querySelectorAll('#aboutContacts .about-row')].map(r=>{const x=r.querySelectorAll('input');return {label:x[0].value.trim(),value:x[1].value.trim(),url:x[2].value.trim()};}).filter(x=>x.label||x.value||x.url);
+ const rows=[...document.querySelectorAll('#aboutBlocks .about-block')].map(r=>{
+  const type=r.querySelector('select').value, x=r.querySelectorAll('.about-fields input[type=text]'), area=r.querySelector('textarea'), file=r.querySelector('input[type=file]');
+  if(type==='divider')return {type};
+  if(type==='heading'||type==='text')return {type,text:area.value,bold:type==='text'&&r.querySelector('.about-fields input[type=checkbox]').checked};
+  if(type==='link')return {type,label:x[0].value,url:x[1].value};
+  return {type,url:x[1].value,caption:x[2].value,_file:file};
+ });
+ const body=rows.filter(x=>x.type==='divider'||(x.type==='heading'||x.type==='text'?x.text.trim():x.type==='link'?x.label.trim()&&x.url.trim():x.url.trim()||!!(x._file&&x._file.files.length)));
+ body.forEach((x,index)=>{if(x._file){x._file.name='about_block_image['+index+']';delete x._file;}});
+ document.getElementById('aboutJson').value=JSON.stringify({enabled:document.getElementById('aboutEnabled').checked,header:{avatar:document.getElementById('aboutAvatar').value.trim(),name:document.getElementById('aboutName').value.trim(),contacts},body},null,2);
 });
 function addButton(){const box=document.getElementById('buttons');const i=Date.now();const row=document.createElement('div');row.className='button-row';row.innerHTML='<input class="wide" name="button_name['+i+']" placeholder="按钮名称"><input class="wide" name="button_url['+i+']" placeholder="https://..."><label class="check"><input type="checkbox" name="button_show['+i+']" value="1" checked>显示</label><input name="button_order['+i+']" type="text" value="'+i+'" placeholder="排序"><button type="button" class="danger" onclick="this.parentNode.remove()">删除</button>';box.appendChild(row);}
 </script></body></html>
