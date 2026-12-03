@@ -26,6 +26,7 @@ import useOrientation from "@/hooks/useOrientation.ts";
 interface IDialogProps {
     onDismiss?: () => void;
     children?: ReactNode;
+    style?: StyleProp<ViewStyle>;
 }
 
 function Dialog(props: IDialogProps) {
@@ -102,6 +103,7 @@ function Dialog(props: IDialogProps) {
                 style={[
                     styles.dialogContainer,
                     dialogContainerStyle,
+                    props.style,
                     containerStyle,
                     scaleAnimationStyle,
                     {

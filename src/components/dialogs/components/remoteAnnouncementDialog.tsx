@@ -1,5 +1,5 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { Image, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import ThemeText from "@/components/base/themeText";
 import Button from "@/components/base/textButton";
 import openUrl from "@/utils/openUrl";
@@ -27,9 +27,14 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
     const imageUrl = props.image_url?.trim() ?? "";
     const hasImage = /^https?:\/\//i.test(imageUrl);
 
-    // 版式：标题居中，左图右文，按钮在下方
+    // 版式：标题居中，左图右文，按钮分布在下方左、中、右。
+    // 弹窗固定 4:3 宽高比，按屏幕大小缩放，横屏和平板上也不会超出屏幕。
+    const window = useWindowDimensions();
+    const width = Math.min(window.width * 0.8, window.height * 0.7 * (4 / 3), 460);
+    const height = width * 0.75;
+    const buttonCount = buttons.length + 1;
     return (
-        <Dialog onDismiss={hideDialog}>
+        <Dialog onDismiss={hideDialog} style={{ width, height }}>
             <Dialog.Title stringContent>{props.title}</Dialog.Title>
             <View style={styles.body}>
                 {hasImage ? (
@@ -39,7 +44,11 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
                     <ThemeText style={styles.text}>{props.content}</ThemeText>
                 </ScrollView>
             </View>
-            <View style={styles.buttons}>
+            <View
+                style={[
+                    styles.buttons,
+                    { justifyContent: buttonCount === 1 ? "center" : "space-between" },
+                ]}>
                 {buttons.map((item, index) => (
                     <Button
                         key={index}
@@ -58,16 +67,16 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
 }
 
 const styles = StyleSheet.create({
-    body: { flexDirection: "row", paddingHorizontal: rpx(24), paddingVertical: rpx(12) },
-    image: { width: rpx(220), height: rpx(280), marginRight: rpx(20) },
-    textArea: { flex: 1, maxHeight: rpx(280) },
+    body: { flex: 1, flexDirection: "row", paddingHorizontal: rpx(24) },
+    image: { width: "40%", height: "100%", marginRight: rpx(20) },
+    textArea: { flex: 1 },
     text: { lineHeight: rpx(40) },
     buttons: {
         flexDirection: "row",
         flexWrap: "wrap",
-        justifyContent: "center",
-        paddingHorizontal: rpx(20),
-        paddingVertical: rpx(16),
+        alignItems: "center",
+        paddingHorizontal: rpx(36),
+        paddingVertical: rpx(20),
     },
-    button: { marginHorizontal: rpx(8), marginVertical: rpx(6) },
+    button: { paddingVertical: rpx(6) },
 });
