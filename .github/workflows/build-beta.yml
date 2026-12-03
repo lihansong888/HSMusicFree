@@ -100,6 +100,7 @@ jobs:
           RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD
           EOF
             chmod 600 android/keystore.properties android/app/release.keystore
+            echo "RELEASE_SIGNED=true" >> "$GITHUB_ENV"
             echo "Using configured GitHub Actions release keystore."
           else
             cat > android/keystore.properties <<'EOF'
@@ -131,6 +132,8 @@ jobs:
           retention-days: 30
 
       - name: Publish universal APK to test-latest release
+        # 调试密钥是公开的，用它签名的包只保留为构建产物，不对外发布
+        if: env.RELEASE_SIGNED == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: test-latest

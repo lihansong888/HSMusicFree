@@ -29,6 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y php-cli
           php -l server/musicfree/admin.php
+          php -l server/musicfree/auth.php
           php -l server/musicfree/admin-config.php
           php -l server/musicfree/devices.php
           php -l server/musicfree/api/device.php
@@ -41,7 +42,10 @@ jobs:
       - name: Create deployment archive
         run: |
           mkdir -p dist
-          cd server
+          rm -rf build && mkdir -p build && cp -r server/musicfree build/
+          # 默认配置放到 defaults/，后台只在 api/ 缺文件时复制，升级不会覆盖
+          mkdir -p build/musicfree/defaults && cp server/musicfree/api/*.json build/musicfree/defaults/
+          cd build
           zip -r ../dist/musicfree-backend.zip musicfree -x 'musicfree/admin-config.php' 'musicfree/api/*.json' 'musicfree/api/.devices*' 'musicfree/uploads/*'
           cd ..
           unzip -t dist/musicfree-backend.zip

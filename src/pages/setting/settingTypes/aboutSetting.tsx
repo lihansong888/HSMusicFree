@@ -200,6 +200,13 @@ function RemoteAboutSetting({ config }: { config: IRemoteAboutConfig }) {
                     if (block.type === "divider") return <Divider key={index} style={style.content} />;
                     return null;
                 })}
+                {/* AGPL 要求保留原项目出处，不受远程配置控制 */}
+                <ThemeText style={style.content}>
+                    本应用基于开源项目 MusicFree（作者：猫头猫，AGPL-3.0）二次开发。
+                    <LinkText linkTo="https://github.com/maotoumao/MusicFree">原项目地址</LinkText>
+                    {"  "}
+                    <LinkText linkTo="https://github.com/lihansong888/HSMusicFree">本版源码</LinkText>
+                </ThemeText>
             </ScrollView>
         </View>
     );

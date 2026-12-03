@@ -18,7 +18,7 @@ import { checkAndCreateDir } from "@/utils/fileUtils";
 import { errorLog, trace } from "@/utils/log";
 import { IPerfLogger, perfLogger } from "@/utils/perfLogger";
 import PersistStatus from "@/utils/persistStatus";
-import { fetchRemoteAnnouncement, fetchRemotePluginConfig, registerRemoteDevice } from "@/services/remoteManagement";
+import { fetchRemoteAnnouncement, fetchRemotePluginConfig } from "@/services/remoteManagement";
 import Toast from "@/utils/toast";
 import * as SplashScreen from "expo-splash-screen";
 import {  Linking, Platform } from "react-native";
@@ -26,6 +26,7 @@ import { PERMISSIONS, check, request } from "react-native-permissions";
 import RNTrackPlayer, { AppKilledPlaybackBehavior, Capability } from "react-native-track-player";
 import i18n from "@/core/i18n";
 import bootstrapAtom from "./bootstrap.atom";
+import { ensureDeviceAuthorized } from "@/core/deviceAuthorization";
 import { getDefaultStore } from "jotai";
 
 
@@ -61,12 +62,14 @@ async function syncRemotePlugins() {
     try {
         const remoteConfig = await fetchRemotePluginConfig();
         const fingerprint = JSON.stringify(remoteConfig);
-        if (PersistStatus.get("app.remotePluginConfigHash") === fingerprint) {
+        const previous = PersistStatus.get("app.remoteManagedPlugins");
+        if (previous && PersistStatus.get("app.remotePluginConfigHash") === fingerprint) {
             return;
         }
 
         let installedCount = 0;
         const failures: string[] = [];
+        const managed: Array<{ url: string; name: string }> = [];
         // 必须串行安装：每次安装都会基于当前插件列表更新 Jotai 状态，
         // 并行安装会产生状态覆盖，导致最后只留下部分插件。
         for (const item of remoteConfig.plugins) {
@@ -75,6 +78,9 @@ async function syncRemotePlugins() {
             });
             if (result.success) {
                 installedCount += 1;
+                if (result.pluginName) {
+                    managed.push({ url: item.url, name: result.pluginName });
+                }
             } else {
                 failures.push(`${item.name}: ${result.message || "安装失败"}`);
                 errorLog("远程插件安装失败", {
@@ -85,12 +91,26 @@ async function syncRemotePlugins() {
             }
         }
 
+        const managedNames = new Set(managed.map(it => it.name));
+        const stale = (previous ?? []).filter(it => !managedNames.has(it.name));
+
         if (failures.length === 0) {
+            // 全部安装成功后才卸载后台已删除的插件；用户自行安装的插件不受影响。
+            for (const item of stale) {
+                const plugin = PluginManager.getByName(item.name);
+                if (plugin) {
+                    await PluginManager.uninstallPlugin(plugin.hash);
+                }
+            }
+            PersistStatus.set("app.remoteManagedPlugins", managed);
             PersistStatus.set("app.remotePluginConfigHash", fingerprint);
             if (installedCount > 0) {
                 Toast.success(`服务器插件同步完成：${installedCount} 个`);
             }
         } else {
+            // 有失败时保留旧记录，下次启动再处理
+            PersistStatus.set("app.remoteManagedPlugins", [...managed, ...stale]);
+            PersistStatus.set("app.remotePluginConfigHash", undefined);
             Toast.warn(`服务器插件同步：成功 ${installedCount} 个，失败 ${failures.length} 个。首个错误：${failures[0]}`);
         }
     } catch (error: any) {
@@ -159,46 +179,8 @@ async function bootstrapImpl() {
     trace("配置初始化完成");
     logger.mark("配置初始化完成");
 
-    // Register the stable Android device ID. Pending/disabled devices are held at
-    // an authorization dialog until the administrator approves or restores access.
-    if (Platform.OS === "android") {
-        try {
-            const [deviceId, deviceName] = await Promise.all([
-                NativeUtils.getDeviceId(),
-                NativeUtils.getDeviceName(),
-            ]);
-            const authorization = await registerRemoteDevice(deviceId, deviceName);
-            if (authorization?.status === "approved") {
-                PersistStatus.set("app.deviceAuthorization", {
-                    deviceId,
-                    status: "approved",
-                    checkedAt: Date.now(),
-                });
-            } else if (authorization) {
-                PersistStatus.set("app.deviceAuthorization", undefined);
-                showDialog("DeviceAuthorizationDialog", {
-                    deviceId,
-                    deviceName,
-                    status: authorization.status,
-                });
-            } else {
-                const cachedAuthorization = PersistStatus.get("app.deviceAuthorization");
-                if (cachedAuthorization?.deviceId !== deviceId ||
-                    cachedAuthorization?.status !== "approved") {
-                    showDialog("DeviceAuthorizationDialog", {
-                        deviceId,
-                        deviceName,
-                        status: "offline",
-                    });
-                } else {
-                    trace("授权服务器暂时不可用，使用本机已缓存的设备授权");
-                }
-            }
-        } catch (error) {
-            // A temporary network failure must not corrupt local data or stop startup.
-            errorLog("设备登记失败", error);
-        }
-    }
+    // 未授权时停在授权页，不加载插件和播放器
+    await ensureDeviceAuthorized(() => SplashScreen.hideAsync());
 
     // 加载插件
     await PluginManager.setup();

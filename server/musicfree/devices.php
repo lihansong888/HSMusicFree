@@ -1,12 +1,10 @@
 <?php
 declare(strict_types=1);
-ini_set('session.cookie_httponly', '1');
-ini_set('session.cookie_secure', '1');
-ini_set('session.cookie_samesite', 'Strict');
-session_start();
+require __DIR__ . '/auth.php';
+auth_start_session();
 
-$loggedIn = !empty($_SESSION['musicfree_admin']);
-if (!$loggedIn) {
+$config = auth_load_config();
+if (!auth_is_logged_in($config) || !empty($config['must_change'])) {
     header('Location: admin.php');
     exit;
 }
@@ -28,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $id = (string)($_POST['device_id'] ?? '');
         $action = (string)($_POST['action'] ?? '');
-        if (!preg_match('/^HS-[a-f0-9]{32}$/', $id) || !in_array($action, ['approve', 'disable'], true)) {
+        if (!preg_match('/^HS-[a-f0-9]{32}$/', $id) || !in_array($action, ['approve', 'disable', 'delete'], true)) {
             throw new RuntimeException('无效的设备操作。');
         }
         $lock = fopen($lockPath, 'c');
@@ -42,8 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!isset($data['devices'][$id]) || !is_array($data['devices'][$id])) {
                 throw new RuntimeException('设备记录不存在。');
             }
-            $data['devices'][$id]['status'] = $action === 'approve' ? 'approved' : 'disabled';
-            $data['devices'][$id]['updated_at'] = gmdate('c');
+            if ($action === 'delete') {
+                // 只允许删除待审核记录；删除已停用记录会让该设备重新申请
+                if (($data['devices'][$id]['status'] ?? '') !== 'pending') throw new RuntimeException('只能删除待审核的记录。');
+                unset($data['devices'][$id]);
+            } else {
+                $data['devices'][$id]['status'] = $action === 'approve' ? 'approved' : 'disabled';
+                $data['devices'][$id]['updated_at'] = gmdate('c');
+            }
             $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
             if ($json === false) throw new RuntimeException('生成设备数据失败。');
             $tmp = $dataPath . '.tmp.' . bin2hex(random_bytes(6));
@@ -55,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flock($lock, LOCK_UN);
             fclose($lock);
         }
-        $message = $action === 'approve' ? '设备已授权。' : '设备已停用。';
+        $message = ['approve' => '设备已授权。', 'disable' => '设备已停用。', 'delete' => '记录已删除。'][$action];
     } catch (Throwable $e) {
         $error = $e->getMessage();
     }
@@ -91,6 +95,7 @@ usort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)($
 <?php foreach ($devices as $device): $status = (string)($device['status'] ?? 'pending'); ?>
 <tr><td class="id"><?=h($device['device_id'] ?? '')?></td><td><?=h($device['device_name'] ?? 'Android 手机')?></td><td class="status <?=h($status)?>"><?= $status === 'approved' ? '已授权' : ($status === 'disabled' ? '已停用' : '待审核') ?></td><td><?=h($device['created_at'] ?? '')?></td><td><?=h($device['last_seen'] ?? '')?></td><td>
 <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="device_id" value="<?=h($device['device_id'] ?? '')?>"><input type="hidden" name="action" value="<?=$status === 'approved' ? 'disable' : 'approve'?>"><button class="<?=$status === 'approved' ? 'danger' : ''?>"><?=$status === 'approved' ? '停用设备' : '批准授权'?></button></form>
+<?php if ($status === 'pending'): ?><form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="device_id" value="<?=h($device['device_id'] ?? '')?>"><input type="hidden" name="action" value="delete"><button class="danger">删除</button></form><?php endif; ?>
 </td></tr>
 <?php endforeach; ?></tbody></table></div><?php endif; ?></section>
 </main></body></html>

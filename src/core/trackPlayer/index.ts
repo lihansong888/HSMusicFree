@@ -1,3 +1,4 @@
+import { isDeviceAuthorized } from "@/core/deviceAuthorization";
 import { getCurrentDialog, showDialog } from "@/components/dialogs/useDialog";
 import {
     internalFakeSoundKey,
@@ -398,6 +399,10 @@ class TrackPlayer extends EventEmitter<{
         musicItem?: IMusic.IMusicItem | null,
         forcePlay?: boolean,
     ): Promise<void> {
+        // 设备被停用后，通知栏和耳机按键也不能继续播放
+        if (!isDeviceAuthorized()) {
+            return;
+        }
         try {
             // 如果不传参，默认是播放当前音乐
             if (!musicItem) {
