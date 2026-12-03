@@ -34,6 +34,8 @@ interface IPersistStatus {
     "app.pluginUpdateTime": number;
     /** 远程插件配置指纹 */
     "app.remotePluginConfigHash": string;
+    /** 由服务器下发安装的插件 */
+    "app.remoteManagedPlugins": Array<{ url: string; name: string }>;
     /** 当前 Android 设备的已批准授权缓存 */
     "app.deviceAuthorization": { deviceId: string; status: "approved"; checkedAt: number };
     /** 缓存的定时关闭自定义时间（分钟） */

@@ -217,3 +217,5 @@
 
 - 应用名称：寒松音乐
 - Android 包名：`com.hansong.music`
+- 基于 [MusicFree](https://github.com/maotoumao/MusicFree)（作者：猫头猫）二次开发，沿用 AGPL-3.0 协议
+- 隐私：与上游版本不同，本定制版启动时会向授权服务器发送设备编号（由 Android ID 哈希生成）和手机品牌型号，用于设备授权管理

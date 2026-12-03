@@ -8,7 +8,6 @@ import SimpleDialog from "./simpleDialog";
 import SubscribePluginDialog from "./subscribePluginDialog";
 import SetScheduleCloseTimeDialog from "./setScheduleCloseTimeDialog";
 import RemoteAnnouncementDialog from "./remoteAnnouncementDialog";
-import DeviceAuthorizationDialog from "./deviceAuthorizationDialog";
 
 const dialogs = {
     SimpleDialog,
@@ -21,7 +20,6 @@ const dialogs = {
     MarkdownDialog,
     SetScheduleCloseTimeDialog,
     RemoteAnnouncementDialog,
-    DeviceAuthorizationDialog,
 };
 
 export default dialogs;

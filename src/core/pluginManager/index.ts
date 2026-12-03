@@ -292,7 +292,7 @@ class PluginManager implements IPluginManager, IInjectable {
             });
             // 插件文件必须按原始 JavaScript 文本处理，避免 Axios 将以 { 或 [ 开头的源码自动解析成 JSON。
             const funcCode = typeof response.data === "string"
-                ? response.data.replace(/^\\uFEFF/, "")
+                ? response.data.replace(/^﻿/, "")
                 : "";
             if (funcCode.trim().length > 0) {
                 const plugin = new Plugin(funcCode, "");

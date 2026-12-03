@@ -1,31 +1,25 @@
 <?php
 declare(strict_types=1);
-ini_set('session.cookie_httponly', '1');
-ini_set('session.cookie_secure', '1');
-ini_set('session.cookie_samesite', 'Strict');
-session_start();
+require __DIR__ . '/auth.php';
+auth_start_session();
 
 $base = __DIR__;
 $apiDir = $base . '/api';
 $uploadDir = $base . '/uploads';
-$configPath = $base . '/admin-config.php';
+
+// 补齐首次部署缺少的默认配置，已有文件不覆盖
+foreach (glob($base . '/defaults/*.json') ?: [] as $default) {
+    $target = $apiDir . '/' . basename($default);
+    if (!is_file($target)) copy($default, $target);
+}
+try {
+    $config = auth_load_config();
+} catch (Throwable $error) {
+    http_response_code(500);
+    exit($error->getMessage());
+}
 if (!is_dir($apiDir)) mkdir($apiDir, 0755, true);
 if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-
-if (!is_file($configPath)) {
-    write_file_atomic($configPath, "<?php\nreturn ['password_hash' => ''];\n");
-}
-$config = require $configPath;
-if (empty($config['password_hash'])) {
-    $config['password_hash'] = password_hash('admin123456', PASSWORD_DEFAULT);
-    try {
-        write_file_atomic($configPath, "<?php\nreturn " . var_export($config, true) . ";\n");
-    } catch (Throwable $error) {
-        http_response_code(500);
-        exit('后台配置文件不可写，请检查 musicfree 目录权限。');
-    }
-    if (function_exists('opcache_invalidate')) opcache_invalidate($configPath, true);
-}
 
 function write_file_atomic(string $path, string $contents): void {
     $temporaryPath = $path . '.tmp.' . bin2hex(random_bytes(8));
@@ -58,22 +52,19 @@ function csrf_check(): void {
     }
 }
 
-$loggedIn = !empty($_SESSION['musicfree_admin']);
+$loggedIn = auth_is_logged_in($config);
 $message = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (($_POST['action'] ?? '') === 'login') {
-            if (password_verify((string)($_POST['password'] ?? ''), $config['password_hash'])) {
-                session_regenerate_id(true);
-                $_SESSION['musicfree_admin'] = true;
-                $_SESSION['csrf'] = bin2hex(random_bytes(24));
-                $loggedIn = true;
-                $message = '登录成功。';
-            } else {
-                throw new RuntimeException('密码错误。');
-            }
+            auth_check_password((string)($_POST['password'] ?? ''), $config);
+            session_regenerate_id(true);
+            auth_mark_session($config);
+            $_SESSION['csrf'] = bin2hex(random_bytes(24));
+            $loggedIn = true;
+            $message = '登录成功。';
         } elseif (($_POST['action'] ?? '') === 'logout') {
             csrf_check();
             $_SESSION = [];
@@ -84,6 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$loggedIn) throw new RuntimeException('请先登录。');
             csrf_check();
             $action = (string)($_POST['action'] ?? '');
+            if (!empty($config['must_change']) && $action !== 'change_password') {
+                throw new RuntimeException('请先修改初始密码。');
+            }
 
             if ($action === 'save_plugins') {
                 $raw = (string)($_POST['plugins_json'] ?? '');
@@ -221,9 +215,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $newPassword = (string)($_POST['new_password'] ?? '');
                 if (!password_verify($oldPassword, $config['password_hash'])) throw new RuntimeException('当前密码不正确。');
                 if (strlen($newPassword) < 8) throw new RuntimeException('新密码至少需要 8 位。');
+                if ($newPassword === $oldPassword || $newPassword === 'admin123456') {
+                    throw new RuntimeException('请设置一个不同于初始密码和旧默认密码的新密码。');
+                }
                 $config['password_hash'] = password_hash($newPassword, PASSWORD_DEFAULT);
-                write_file_atomic($configPath, "<?php\nreturn " . var_export($config, true) . ";\n");
-                if (function_exists('opcache_invalidate')) opcache_invalidate($configPath, true);
+                $config['must_change'] = false;
+                auth_write_config($config);
+                session_regenerate_id(true);
+                auth_mark_session($config);
+                @unlink($base . '/initial-password.php');
                 $message = '后台密码已修改，请记住新密码。';
             } else {
                 throw new RuntimeException('未知操作。');
@@ -258,7 +258,10 @@ $update = read_json_file($apiDir . '/version.json', ['published' => false, 'vers
 <?php if ($message): ?><div class="notice"><?=h($message)?></div><?php endif; ?>
 <?php if ($error): ?><div class="notice error"><?=h($error)?></div><?php endif; ?>
 <?php if (!$loggedIn): ?>
-<section class="card"><h2>管理员登录</h2><form method="post"><input type="hidden" name="action" value="login"><div class="field"><label>后台密码</label><input type="password" name="password" required autofocus></div><button>登录</button></form><p class="hint">首次登录默认密码：admin123456。登录后请立即在基本设置中修改。</p></section>
+<section class="card"><h2>管理员登录</h2><form method="post"><input type="hidden" name="action" value="login"><div class="field"><label>后台密码</label><input type="password" name="password" required autofocus></div><button>登录</button></form><p class="hint">首次安装时，初始密码是随机生成的，请在服务器文件管理器中打开 musicfree/initial-password.php 查看。</p></section>
+<?php elseif (!empty($config['must_change'])): ?>
+<section class="card"><h2>请先修改初始密码</h2><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="change_password">
+<div class="field"><label>初始密码</label><input type="password" name="old_password" required></div><div class="field"><label>新密码（至少 8 位）</label><input type="password" name="new_password" minlength="8" required></div><button>修改密码</button></form></section>
 <?php else: ?>
 <section class="card"><h2>一、音乐插件配置</h2><p class="hint">直接编辑后台配置文件（desc + plugins）。APP 启动时会自动读取并按配置加载插件。每项中的 url 是插件 JS 脚本文件地址，不是音乐 API 接口；普通用户无需填写或连接任何接口。保存时只校验 JSON 格式及插件名称、脚本地址，不限制插件数量，也不会擅自改动其他字段。</p>
 <form id="pluginsForm" method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_plugins"><div class="field"><textarea id="pluginsJson" name="plugins_json" rows="22" spellcheck="false"><?=h($pluginsRaw)?></textarea></div><button>校验并保存插件配置</button></form></section>

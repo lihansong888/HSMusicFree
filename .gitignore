@@ -86,3 +86,8 @@ scripts/
 .expo
 dist/
 web-build/
+# 后台运行时生成的文件
+server/musicfree/initial-password.php
+server/musicfree/login-attempts.php
+server/musicfree/admin-lock.php
+server/musicfree/api/.devices*
