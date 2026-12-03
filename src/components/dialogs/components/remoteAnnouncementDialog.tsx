@@ -28,11 +28,11 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
     const hasImage = /^https?:\/\//i.test(imageUrl);
 
     // 版式：标题居中，左图右文，按钮分布在下方左、中、右。
-    // 高度按屏幕大小缩放，宽度在 4:3 基础上加宽 15%，最多占屏幕宽度的 92%。
+    // 高度按屏幕大小缩放，宽度在 4:3 基础上加宽 20%，最多占屏幕宽度的 95%。
     const window = useWindowDimensions();
     const baseWidth = Math.min(window.width * 0.8, window.height * 0.7 * (4 / 3), 460);
     const height = baseWidth * 0.75;
-    const width = Math.min(baseWidth * 1.15, window.width * 0.92);
+    const width = Math.min(baseWidth * 1.2, window.width * 0.95);
     const buttonCount = buttons.length + 1;
     return (
         <Dialog onDismiss={hideDialog} style={{ width, height }}>
@@ -42,7 +42,7 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
                     <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="contain" />
                 ) : null}
                 <ScrollView style={styles.textArea}>
-                    <ThemeText style={styles.text}>{props.content}</ThemeText>
+                    <ThemeText fontSize="subTitle" style={styles.text}>{props.content}</ThemeText>
                 </ScrollView>
             </View>
             <View
@@ -69,9 +69,9 @@ export default function RemoteAnnouncementDialog(props: IRemoteAnnouncementDialo
 
 const styles = StyleSheet.create({
     body: { flex: 1, flexDirection: "row", paddingHorizontal: rpx(24) },
-    image: { width: "35%", height: "100%", marginRight: rpx(20) },
+    image: { width: "31%", height: "100%", marginRight: rpx(20) },
     textArea: { flex: 1 },
-    text: { lineHeight: rpx(40) },
+    text: { lineHeight: rpx(37) },
     buttons: {
         flexDirection: "row",
         flexWrap: "wrap",
