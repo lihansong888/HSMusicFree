@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     foreach ($all as $id => $record) {
                         if (($record['status'] ?? '') === 'approved') continue;
                         // 记住开通前的状态，供“关闭一键开通”恢复
-                        $all[$id]['status_before_bulk'] = ($record['status'] ?? '') === 'disabled' ? 'disabled' : 'pending';
+                        $all[$id]['status_before_bulk'] = 'pending';
                         $all[$id]['status'] = 'approved';
                         $all[$id]['updated_at'] = gmdate('c');
                         $count++;
@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $count = 0;
                     foreach ($all as $id => $record) {
                         if (!isset($record['status_before_bulk'])) continue;
-                        $all[$id]['status'] = $record['status_before_bulk'];
+                        $all[$id]['status'] = 'pending';
                         $all[$id]['updated_at'] = gmdate('c');
                         unset($all[$id]['status_before_bulk']);
                         $count++;
@@ -143,11 +143,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $message = '设备记录已删除。';
                     } else {
                         $enable = isset($_POST['device_enabled']);
-                        $all[$deviceId]['status'] = $enable ? 'approved' : 'disabled';
+                        $all[$deviceId]['status'] = $enable ? 'approved' : 'pending';
                         // 单独设置过的设备，以这次设置为准，不再参与恢复
                         unset($all[$deviceId]['status_before_bulk']);
                         $all[$deviceId]['updated_at'] = gmdate('c');
-                        $message = $enable ? '已开放该设备使用。' : '已锁定该设备。';
+                        $message = $enable ? '已开通该设备。' : '该设备已改为待开通。';
                     }
                     write_json_file($apiDir . '/.devices.json', ['devices' => $all]);
                 } finally {
@@ -438,28 +438,27 @@ uasort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)(
 </div></div><button>保存公告</button></form></section>
 
 <section class="card"><h2>四、设备授权</h2>
-<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认开通；关闭“允许使用”即锁定。重装通常不会新增记录。坏掉或不再使用的设备可以删除；删除后它若再次打开 APP，会重新登记并开通。丢失的手机如需阻止使用，请锁定，不要删除。“关闭一键开通”会把由“一键全部开通”开通的设备恢复到原来的状态；之后单独开关过的设备不受影响。</p>
+<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认待开通；打开“允许使用”即开通，关闭即回到待开通。重装通常不会新增记录。坏掉、丢失或不再使用的设备可以删除；删除后它若再次打开 APP，会重新登记为待开通。“关闭一键开通”会把由“一键全部开通”开通的设备恢复为待开通，原来已开通的不受影响。</p>
 <?php if (empty($devices)): ?><p class="status">暂时没有设备记录。</p><?php else: ?>
 <?php
-$statusCounts = ['approved' => 0, 'disabled' => 0, 'pending' => 0];
+$approvedCount = 0;
 $toRestore = 0;
 foreach ($devices as $device) {
     if (isset($device['status_before_bulk'])) $toRestore++;
-    $s = (string)($device['status'] ?? 'pending');
-    $statusCounts[isset($statusCounts[$s]) ? $s : 'pending']++;
+    if (($device['status'] ?? '') === 'approved') $approvedCount++;
 }
-$toApprove = $statusCounts['pending'] + $statusCounts['disabled'];
-$confirmText = '确定开通 ' . $toApprove . ' 台设备吗？（待审核 ' . $statusCounts['pending'] . ' 台，已锁定 ' . $statusCounts['disabled'] . ' 台）';
+$toApprove = count($devices) - $approvedCount;
+$confirmText = '确定开通 ' . $toApprove . ' 台待开通的设备吗？';
 ?>
-<div class="row" style="margin-bottom:14px"><form method="post" onsubmit="return confirm(<?=h(json_encode($confirmText, JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="approve_all_devices"><button<?=$toApprove === 0 ? ' disabled style="opacity:.5;cursor:default"' : ''?>>一键全部开通</button></form><form method="post" onsubmit="return confirm(<?=h(json_encode('确定关闭一键开通吗？' . $toRestore . ' 台设备将恢复到开通前的状态。', JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="restore_all_devices"><button class="secondary"<?=$toRestore === 0 ? ' disabled style="opacity:.5;cursor:default"' : ''?>>关闭一键开通</button></form><span class="status">共 <?=count($devices)?> 台：已授权 <?=$statusCounts['approved']?>，待审核 <?=$statusCounts['pending']?>，已锁定 <?=$statusCounts['disabled']?></span></div>
+<div class="row" style="margin-bottom:14px"><form method="post" onsubmit="return confirm(<?=h(json_encode($confirmText, JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="approve_all_devices"><button<?=$toApprove === 0 ? ' disabled style="opacity:.5;cursor:default"' : ''?>>一键全部开通</button></form><form method="post" onsubmit="return confirm(<?=h(json_encode('确定关闭一键开通吗？' . $toRestore . ' 台设备将恢复到开通前的状态。', JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="restore_all_devices"><button class="secondary"<?=$toRestore === 0 ? ' disabled style="opacity:.5;cursor:default"' : ''?>>关闭一键开通</button></form><span class="status">共 <?=count($devices)?> 台：已开通 <?=$approvedCount?>，待开通 <?=$toApprove?></span></div>
 <?php foreach ($devices as $deviceId => $device): $status = (string)($device['status'] ?? 'pending'); ?>
 <div id="d-<?=h($deviceId)?>" style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf0f4;flex-wrap:wrap">
-<div style="min-width:220px;flex:1"><strong><?=h($device['device_name'] ?? '未知设备')?></strong> <span class="status"><?= $status === 'approved' ? '已授权' : ($status === 'disabled' ? '已锁定' : '待审核') ?></span><div class="hint">设备编号：<?=h($deviceId)?></div><div class="hint">首次登记：<?=h($device['created_at'] ?? '未知')?> · 最后活跃：<?=h($device['last_seen'] ?? '未知')?></div>
+<div style="min-width:220px;flex:1"><strong><?=h($device['device_name'] ?? '未知设备')?></strong> <span class="status"><?= $status === 'approved' ? '已开通' : '待开通' ?></span><div class="hint">设备编号：<?=h($deviceId)?></div><div class="hint">首次登记：<?=h($device['created_at'] ?? '未知')?> · 最后活跃：<?=h($device['last_seen'] ?? '未知')?></div>
 <form method="post" action="#d-<?=h($deviceId)?>" class="row" style="margin-top:8px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_device_remark"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><input type="text" name="remark" maxlength="50" value="<?=h($device['remark'] ?? '')?>" placeholder="备注，例如：使用人姓名" aria-label="设备备注" style="width:auto;flex:1;max-width:320px;padding:8px 10px"><button class="secondary">保存备注</button></form></div>
 <form method="post" style="display:flex;align-items:center;gap:9px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="set_device_status"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><label class="check"><input type="checkbox" name="device_enabled" value="1" onchange="this.form.submit()" <?=$status === 'approved' ? 'checked' : ''?>>允许使用</label></form>
 <?php
 $deviceLabel = (string)($device['remark'] ?? '') !== '' ? (string)$device['remark'] : (string)($device['device_name'] ?? '未知设备');
-$deleteConfirm = '确定删除“' . $deviceLabel . '”吗？删除后它若再次打开 APP，会重新登记并开通' . ($status === 'disabled' ? '（锁定也随之解除）' : '') . '。要阻止它使用，请锁定而不是删除。';
+$deleteConfirm = '确定删除“' . $deviceLabel . '”吗？删除后它若再次打开 APP，会重新登记为待开通。';
 ?>
 <form method="post" onsubmit="return confirm(<?=h(json_encode($deleteConfirm, JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="delete_device"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><button class="danger">删除设备</button></form>
 </div>

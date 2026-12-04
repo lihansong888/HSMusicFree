@@ -4,7 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-const MAX_DEVICES = 2000;
+const MAX_PENDING_DEVICES = 500;
 const MAX_NEW_PER_IP_PER_HOUR = 10;
 
 function respond(int $code, array $data): void {
@@ -53,27 +53,28 @@ try {
     $isNew = !isset($data['devices'][$deviceId]) || !is_array($data['devices'][$deviceId]);
     if ($isNew) {
         $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        $pending = 0;
         $recentFromIp = 0;
         foreach ($data['devices'] as $item) {
+            if (($item['status'] ?? '') === 'pending') $pending++;
             if (($item['ip_hash'] ?? '') === $ipHash && strtotime((string)($item['created_at'] ?? '')) > time() - 3600) $recentFromIp++;
         }
-        if (count($data['devices']) >= MAX_DEVICES || $recentFromIp >= MAX_NEW_PER_IP_PER_HOUR) {
+        if ($pending >= MAX_PENDING_DEVICES || $recentFromIp >= MAX_NEW_PER_IP_PER_HOUR) {
             respond(429, ['error' => 'too_many_requests']);
         }
         $data['devices'][$deviceId] = [
             'ip_hash' => $ipHash,
             'device_id' => $deviceId,
-            // 新设备默认开通；需要阻止时由管理员在后台锁定
-            'status' => 'approved',
+            'status' => 'pending',
             'created_at' => $now,
             'last_seen' => $now,
             'device_name' => $deviceName,
             'app' => '寒松音乐',
         ];
     } else {
-        // Keep the original authorization status; reinstall must never reset a disabled device.
+        // 保留原有授权状态，重装不会改变；旧版的 disabled 记录按待开通处理
         $record = $data['devices'][$deviceId];
-        if (!in_array(($record['status'] ?? ''), ['pending', 'approved', 'disabled'], true)) {
+        if (!in_array(($record['status'] ?? ''), ['pending', 'approved'], true)) {
             $record['status'] = 'pending';
         }
         $record['last_seen'] = $now;
