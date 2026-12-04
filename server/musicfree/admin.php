@@ -438,7 +438,7 @@ uasort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)(
 </div></div><button>保存公告</button></form></section>
 
 <section class="card"><h2>四、设备授权</h2>
-<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认待开通；打开“允许使用”即开通，关闭即回到待开通。重装通常不会新增记录。坏掉、丢失或不再使用的设备可以删除；删除后它若再次打开 APP，会重新登记为待开通。“关闭一键开通”会把由“一键全部开通”开通的设备恢复为待开通，原来已开通的不受影响。</p>
+<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认已开通；关闭“允许使用”即改为待开通，打开即开通。重装通常不会新增记录。坏掉、丢失或不再使用的设备可以删除；删除后它若再次打开 APP，会重新登记并开通；丢失的手机如不想让别人使用，请改为待开通，不要删除。“关闭一键开通”会把由“一键全部开通”开通的设备恢复为待开通，原来已开通的不受影响。</p>
 <?php if (empty($devices)): ?><p class="status">暂时没有设备记录。</p><?php else: ?>
 <?php
 $approvedCount = 0;
@@ -458,7 +458,7 @@ $confirmText = '确定开通 ' . $toApprove . ' 台待开通的设备吗？';
 <form method="post" style="display:flex;align-items:center;gap:9px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="set_device_status"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><label class="check"><input type="checkbox" name="device_enabled" value="1" onchange="this.form.submit()" <?=$status === 'approved' ? 'checked' : ''?>>允许使用</label></form>
 <?php
 $deviceLabel = (string)($device['remark'] ?? '') !== '' ? (string)$device['remark'] : (string)($device['device_name'] ?? '未知设备');
-$deleteConfirm = '确定删除“' . $deviceLabel . '”吗？删除后它若再次打开 APP，会重新登记为待开通。';
+$deleteConfirm = '确定删除“' . $deviceLabel . '”吗？删除后它若再次打开 APP，会重新登记并开通。';
 ?>
 <form method="post" onsubmit="return confirm(<?=h(json_encode($deleteConfirm, JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="delete_device"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><button class="danger">删除设备</button></form>
 </div>
