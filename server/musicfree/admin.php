@@ -118,9 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $all[$deviceId]['remark'] = $remark;
                         $message = '备注已保存。';
                     } elseif ($action === 'delete_device') {
-                        if (($all[$deviceId]['status'] ?? '') !== 'pending') throw new RuntimeException('只能删除待审核的记录。');
                         unset($all[$deviceId]);
-                        $message = '记录已删除。';
+                        $message = '设备记录已删除。';
                     } else {
                         $enable = isset($_POST['device_enabled']);
                         $all[$deviceId]['status'] = $enable ? 'approved' : 'disabled';
@@ -416,7 +415,7 @@ uasort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)(
 </div></div><button>保存公告</button></form></section>
 
 <section class="card"><h2>四、设备授权</h2>
-<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认锁定；打开开关允许使用，关闭即锁定。重装通常不会新增记录。</p>
+<p class="hint">新设备首次打开 APP 后自动出现在列表中，默认开通；关闭“允许使用”即锁定。重装通常不会新增记录。坏掉或不再使用的设备可以删除；删除后它若再次打开 APP，会重新登记并开通。丢失的手机如需阻止使用，请锁定，不要删除。</p>
 <?php if (empty($devices)): ?><p class="status">暂时没有设备记录。</p><?php else: ?>
 <?php
 $statusCounts = ['approved' => 0, 'disabled' => 0, 'pending' => 0];
@@ -433,7 +432,11 @@ $confirmText = '确定开通 ' . $toApprove . ' 台设备吗？（待审核 ' . 
 <div style="min-width:220px;flex:1"><strong><?=h($device['device_name'] ?? '未知设备')?></strong> <span class="status"><?= $status === 'approved' ? '已授权' : ($status === 'disabled' ? '已锁定' : '待审核') ?></span><div class="hint">设备编号：<?=h($deviceId)?></div><div class="hint">首次登记：<?=h($device['created_at'] ?? '未知')?> · 最后活跃：<?=h($device['last_seen'] ?? '未知')?></div>
 <form method="post" action="#d-<?=h($deviceId)?>" class="row" style="margin-top:8px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_device_remark"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><input type="text" name="remark" maxlength="50" value="<?=h($device['remark'] ?? '')?>" placeholder="备注，例如：使用人姓名" aria-label="设备备注" style="width:auto;flex:1;max-width:320px;padding:8px 10px"><button class="secondary">保存备注</button></form></div>
 <form method="post" style="display:flex;align-items:center;gap:9px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="set_device_status"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><label class="check"><input type="checkbox" name="device_enabled" value="1" onchange="this.form.submit()" <?=$status === 'approved' ? 'checked' : ''?>>允许使用</label></form>
-<?php if ($status === 'pending'): ?><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="delete_device"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><button class="danger">删除</button></form><?php endif; ?>
+<?php
+$deviceLabel = (string)($device['remark'] ?? '') !== '' ? (string)$device['remark'] : (string)($device['device_name'] ?? '未知设备');
+$deleteConfirm = '确定删除“' . $deviceLabel . '”吗？删除后它若再次打开 APP，会重新登记并开通' . ($status === 'disabled' ? '（锁定也随之解除）' : '') . '。要阻止它使用，请锁定而不是删除。';
+?>
+<form method="post" onsubmit="return confirm(<?=h(json_encode($deleteConfirm, JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="delete_device"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><button class="danger">删除设备</button></form>
 </div>
 <?php endforeach; endif; ?>
 </section>

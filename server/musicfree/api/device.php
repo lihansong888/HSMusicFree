@@ -4,7 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-const MAX_PENDING_DEVICES = 500;
+const MAX_DEVICES = 2000;
 const MAX_NEW_PER_IP_PER_HOUR = 10;
 
 function respond(int $code, array $data): void {
@@ -53,19 +53,18 @@ try {
     $isNew = !isset($data['devices'][$deviceId]) || !is_array($data['devices'][$deviceId]);
     if ($isNew) {
         $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? ''));
-        $pending = 0;
         $recentFromIp = 0;
         foreach ($data['devices'] as $item) {
-            if (($item['status'] ?? '') === 'pending') $pending++;
             if (($item['ip_hash'] ?? '') === $ipHash && strtotime((string)($item['created_at'] ?? '')) > time() - 3600) $recentFromIp++;
         }
-        if ($pending >= MAX_PENDING_DEVICES || $recentFromIp >= MAX_NEW_PER_IP_PER_HOUR) {
+        if (count($data['devices']) >= MAX_DEVICES || $recentFromIp >= MAX_NEW_PER_IP_PER_HOUR) {
             respond(429, ['error' => 'too_many_requests']);
         }
         $data['devices'][$deviceId] = [
             'ip_hash' => $ipHash,
             'device_id' => $deviceId,
-            'status' => 'pending',
+            // 新设备默认开通；需要阻止时由管理员在后台锁定
+            'status' => 'approved',
             'created_at' => $now,
             'last_seen' => $now,
             'device_name' => $deviceName,
