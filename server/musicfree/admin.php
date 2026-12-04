@@ -86,7 +86,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('请先修改初始密码。');
             }
 
-            if ($action === 'set_device_status' || $action === 'delete_device') {
+            if ($action === 'approve_all_devices') {
+                $lock = fopen($apiDir . '/.devices.lock', 'c');
+                if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('设备列表正忙，请稍后重试。');
+                try {
+                    $all = read_devices($apiDir . '/.devices.json');
+                    $count = 0;
+                    foreach ($all as $id => $record) {
+                        if (($record['status'] ?? '') === 'approved') continue;
+                        $all[$id]['status'] = 'approved';
+                        $all[$id]['updated_at'] = gmdate('c');
+                        $count++;
+                    }
+                    if ($count > 0) write_json_file($apiDir . '/.devices.json', ['devices' => $all]);
+                    $message = $count > 0 ? '已开通 ' . $count . ' 台设备。' : '没有需要开通的设备。';
+                } finally {
+                    flock($lock, LOCK_UN);
+                    fclose($lock);
+                }
+            } elseif ($action === 'set_device_status' || $action === 'delete_device' || $action === 'save_device_remark') {
                 $deviceId = (string)($_POST['device_id'] ?? '');
                 if (!preg_match('/^HS-[a-f0-9]{32}$/', $deviceId)) throw new RuntimeException('设备编号无效。');
                 $lock = fopen($apiDir . '/.devices.lock', 'c');
@@ -94,7 +112,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $all = read_devices($apiDir . '/.devices.json');
                     if (!isset($all[$deviceId])) throw new RuntimeException('找不到这台设备，请刷新页面。');
-                    if ($action === 'delete_device') {
+                    if ($action === 'save_device_remark') {
+                        $remark = trim((string)($_POST['remark'] ?? ''));
+                        if (!preg_match('/^.{0,50}$/u', $remark)) throw new RuntimeException('备注最多 50 个字，且不能换行。');
+                        $all[$deviceId]['remark'] = $remark;
+                        $message = '备注已保存。';
+                    } elseif ($action === 'delete_device') {
                         if (($all[$deviceId]['status'] ?? '') !== 'pending') throw new RuntimeException('只能删除待审核的记录。');
                         unset($all[$deviceId]);
                         $message = '记录已删除。';
@@ -395,9 +418,20 @@ uasort($devices, fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)(
 <section class="card"><h2>四、设备授权</h2>
 <p class="hint">新设备首次打开 APP 后自动出现在列表中，默认锁定；打开开关允许使用，关闭即锁定。重装通常不会新增记录。</p>
 <?php if (empty($devices)): ?><p class="status">暂时没有设备记录。</p><?php else: ?>
+<?php
+$statusCounts = ['approved' => 0, 'disabled' => 0, 'pending' => 0];
+foreach ($devices as $device) {
+    $s = (string)($device['status'] ?? 'pending');
+    $statusCounts[isset($statusCounts[$s]) ? $s : 'pending']++;
+}
+$toApprove = $statusCounts['pending'] + $statusCounts['disabled'];
+$confirmText = '确定开通 ' . $toApprove . ' 台设备吗？（待审核 ' . $statusCounts['pending'] . ' 台，已锁定 ' . $statusCounts['disabled'] . ' 台）';
+?>
+<form method="post" class="row" style="margin-bottom:14px" onsubmit="return confirm(<?=h(json_encode($confirmText, JSON_UNESCAPED_UNICODE))?>)"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="approve_all_devices"><button<?=$toApprove === 0 ? ' disabled style="opacity:.5;cursor:default"' : ''?>>一键全部开通</button><span class="status">共 <?=count($devices)?> 台：已授权 <?=$statusCounts['approved']?>，待审核 <?=$statusCounts['pending']?>，已锁定 <?=$statusCounts['disabled']?></span></form>
 <?php foreach ($devices as $deviceId => $device): $status = (string)($device['status'] ?? 'pending'); ?>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf0f4;flex-wrap:wrap">
-<div style="min-width:220px;flex:1"><strong><?=h($device['device_name'] ?? '未知设备')?></strong> <span class="status"><?= $status === 'approved' ? '已授权' : ($status === 'disabled' ? '已锁定' : '待审核') ?></span><div class="hint">设备编号：<?=h($deviceId)?></div><div class="hint">首次登记：<?=h($device['created_at'] ?? '未知')?> · 最后活跃：<?=h($device['last_seen'] ?? '未知')?></div></div>
+<div id="d-<?=h($deviceId)?>" style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf0f4;flex-wrap:wrap">
+<div style="min-width:220px;flex:1"><strong><?=h($device['device_name'] ?? '未知设备')?></strong> <span class="status"><?= $status === 'approved' ? '已授权' : ($status === 'disabled' ? '已锁定' : '待审核') ?></span><div class="hint">设备编号：<?=h($deviceId)?></div><div class="hint">首次登记：<?=h($device['created_at'] ?? '未知')?> · 最后活跃：<?=h($device['last_seen'] ?? '未知')?></div>
+<form method="post" action="#d-<?=h($deviceId)?>" class="row" style="margin-top:8px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_device_remark"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><input type="text" name="remark" maxlength="50" value="<?=h($device['remark'] ?? '')?>" placeholder="备注，例如：使用人姓名" aria-label="设备备注" style="width:auto;flex:1;max-width:320px;padding:8px 10px"><button class="secondary">保存备注</button></form></div>
 <form method="post" style="display:flex;align-items:center;gap:9px"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="set_device_status"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><label class="check"><input type="checkbox" name="device_enabled" value="1" onchange="this.form.submit()" <?=$status === 'approved' ? 'checked' : ''?>>允许使用</label></form>
 <?php if ($status === 'pending'): ?><form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="delete_device"><input type="hidden" name="device_id" value="<?=h($deviceId)?>"><button class="danger">删除</button></form><?php endif; ?>
 </div>
