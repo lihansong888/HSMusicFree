@@ -72,9 +72,9 @@ try {
             'app' => '寒松音乐',
         ];
     } else {
-        // Keep the original authorization status; reinstall must never reset a disabled device.
+        // 保留原有授权状态，重装不会改变；旧版的 disabled 记录按待开通处理
         $record = $data['devices'][$deviceId];
-        if (!in_array(($record['status'] ?? ''), ['pending', 'approved', 'disabled'], true)) {
+        if (!in_array(($record['status'] ?? ''), ['pending', 'approved'], true)) {
             $record['status'] = 'pending';
         }
         $record['last_seen'] = $now;
