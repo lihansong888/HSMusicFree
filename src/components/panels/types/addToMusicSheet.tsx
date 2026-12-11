@@ -81,11 +81,20 @@ export default function AddToMusicSheet(props: IAddToMusicSheetProps) {
                                     <ListItem.Content title={t("panel.addToMusicSheet.newMusicSheet")} />
                                 </ListItem>
                             }
-                            renderItem={({ item: sheet }) => (
+                            renderItem={({ item: sheet }) => {
+                                // 只有单曲才标记；批量添加时不判断
+                                const added = !Array.isArray(musicItem) &&
+                                    MusicSheet.getSortedMusicListBySheetId(sheet.id).has(musicItem);
+                                return (
                                 <ListItem
                                     withHorizontalPadding
                                     key={`${sheet.id}`}
+                                    style={added ? style.added : undefined}
                                     onPress={async () => {
+                                        if (added) {
+                                            Toast.warn(t("panel.addToMusicSheet.alreadyAdded"));
+                                            return;
+                                        }
                                         try {
                                             await MusicSheet.addMusic(
                                                 sheet.id,
@@ -107,8 +116,15 @@ export default function AddToMusicSheet(props: IAddToMusicSheetProps) {
                                             count: sheet.worksNum ?? "-",
                                         })}
                                     />
+                                    {added ? (
+                                        <ListItem.ListItemIcon
+                                            icon="check"
+                                            position="right"
+                                        />
+                                    ) : null}
                                 </ListItem>
-                            )}
+                                );
+                            }}
                         />
                     </View>
                 </>
@@ -122,6 +138,9 @@ const style = StyleSheet.create({
     wrapper: {
         width: "100%",
         flex: 1,
+    },
+    added: {
+        opacity: 0.45,
     },
     header: {
         paddingHorizontal: rpx(24),
