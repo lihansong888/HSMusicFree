@@ -299,30 +299,72 @@ async function extraMakeup() {
                 const plugins = url
                     .slice(20)
                     .split(",")
-                    .map(decodeURIComponent);
-                await Promise.all(
-                    plugins.map(it =>
-                        PluginManager.installPluginFromUrl(it).catch(emptyFunction),
-                    ),
-                );
-                Toast.success("安装成功~");
-            } else if (url.endsWith(".js")) {
-                PluginManager.installPluginFromLocalFile(url, {
-                    notCheckVersion: Config.getConfig(
-                        "basic.notCheckPluginVersion",
-                    ),
-                })
-                    .then(res => {
-                        if (res.success) {
-                            Toast.success(`插件「${res.pluginName}」安装成功~`);
-                        } else {
-                            Toast.warn("安装失败: " + res.message);
+                    .map(it => {
+                        try {
+                            return decodeURIComponent(it);
+                        } catch {
+                            return "";
                         }
                     })
-                    .catch(e => {
-                        console.log(e);
-                        Toast.warn(e?.message ?? "无法识别此插件");
-                    });
+                    .filter(it => /^https?:\/\//i.test(it));
+                if (!plugins.length) {
+                    Toast.warn("安装链接无效");
+                    return;
+                }
+                // 网页可以随手拼出安装链接，不能静默装上插件，先让用户确认
+                showDialog("SimpleDialog", {
+                    title: "安装插件",
+                    content: `确定从以下地址安装插件吗？\n\n${plugins.join("\n")}`,
+                    okText: "安装",
+                    async onOk() {
+                        const results = await Promise.all(
+                            plugins.map(it =>
+                                PluginManager.installPluginFromUrl(it).catch(
+                                    (e: any) => ({
+                                        success: false,
+                                        message: e?.message ?? "安装失败",
+                                    }),
+                                ),
+                            ),
+                        );
+                        const failed = results.filter(it => !it?.success);
+                        if (!failed.length) {
+                            Toast.success("安装成功~");
+                        } else {
+                            Toast.warn(
+                                `${failed.length} 个插件安装失败: ${failed[0]?.message ?? "未知原因"}`,
+                            );
+                        }
+                    },
+                });
+            } else if (url.endsWith(".js")) {
+                let fileName = url;
+                try {
+                    fileName = decodeURIComponent(url).split("/").pop() ?? url;
+                } catch { }
+                showDialog("SimpleDialog", {
+                    title: "安装插件",
+                    content: `确定安装插件文件「${fileName}」吗？`,
+                    okText: "安装",
+                    onOk() {
+                        PluginManager.installPluginFromLocalFile(url, {
+                            notCheckVersion: Config.getConfig(
+                                "basic.notCheckPluginVersion",
+                            ),
+                        })
+                            .then(res => {
+                                if (res.success) {
+                                    Toast.success(`插件「${res.pluginName}」安装成功~`);
+                                } else {
+                                    Toast.warn("安装失败: " + res.message);
+                                }
+                            })
+                            .catch(e => {
+                                console.log(e);
+                                Toast.warn(e?.message ?? "无法识别此插件");
+                            });
+                    },
+                });
             } else if (supportLocalMediaType.some(it => url.endsWith(it))) {
                 // 本地播放
                 const musicItem = await PluginManager.getByHash(
