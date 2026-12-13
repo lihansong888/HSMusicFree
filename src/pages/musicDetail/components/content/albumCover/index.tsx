@@ -1,8 +1,5 @@
-import React, { useMemo } from "react";
-import rpx from "@/utils/rpx";
-import { ImgAsset } from "@/constants/assetsConst";
-import FastImage from "@/components/base/fastImage";
-import useOrientation from "@/hooks/useOrientation";
+import React from "react";
+import VinylPlayer from "./vinylPlayer";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import globalStyle from "@/constants/globalStyle";
@@ -18,21 +15,6 @@ export default function AlbumCover(props: IProps) {
     const { onTurnPageClick } = props;
 
     const musicItem = useCurrentMusic();
-    const orientation = useOrientation();
-
-    const artworkStyle = useMemo(() => {
-        if (orientation === "vertical") {
-            return {
-                width: rpx(500),
-                height: rpx(500),
-            };
-        } else {
-            return {
-                width: rpx(260),
-                height: rpx(260),
-            };
-        }
-    }, [orientation]);
 
     const longPress = Gesture.LongPress()
         .onStart(() => {
@@ -56,11 +38,7 @@ export default function AlbumCover(props: IProps) {
         <>
             <GestureDetector gesture={combineGesture}>
                 <View style={globalStyle.fullCenter}>
-                    <FastImage
-                        style={artworkStyle}
-                        source={musicItem?.artwork}
-                        placeholderSource={ImgAsset.albumDefault}
-                    />
+                    <VinylPlayer />
                 </View>
             </GestureDetector>
             <Operations />
