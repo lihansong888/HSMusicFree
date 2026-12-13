@@ -4,6 +4,7 @@ import Svg, {
     Circle,
     Defs,
     G,
+    LinearGradient,
     Path,
     RadialGradient,
     Rect,
@@ -18,8 +19,8 @@ import { MusicState, useCurrentMusic, useMusicState } from "@/core/trackPlayer";
 // 版面按 390 宽的设计稿绘制，再整体缩放到可用空间
 const DESIGN_W = 390;
 const STAGE_H = 330;
-const SPECTRUM_GAP = 14;
-const SPECTRUM_H = 40;
+const SPECTRUM_GAP = 12;
+const SPECTRUM_H = 56;
 const TOTAL_H = STAGE_H + SPECTRUM_GAP + SPECTRUM_H;
 
 const DISC_SIZE = 260;
@@ -29,16 +30,30 @@ const PIVOT_X = 338;
 const PIVOT_Y = 40;
 const ROTATE_MS = 12000;
 
-const BAR_COUNT = 104;
-const BAR_STEP = 3;
-const SPECTRUM_W = BAR_COUNT * BAR_STEP;
-const BAR_MIN = 3;
-const BAR_MAX = 34;
+const SPECTRUM_W = 318;
+const POINTS = 96;
+const WAVE_H = 40; // 波形最高高度，下方留给倒影
+const REFLECT_H = 14;
+const SPECTRUM_STEP = SPECTRUM_W / (POINTS - 1);
 
-const barColors = Array.from({ length: BAR_COUNT }, (_, i) => {
-    const hue = Math.round(20 + (i / (BAR_COUNT - 1)) * 300);
-    return `hsl(${hue}, 90%, 62%)`;
-});
+// 模拟波形：低频（左边）起伏大，向右逐渐变小，偶有尖峰
+function computeWave(t: number) {
+    const raw: number[] = [];
+    for (let i = 0; i < POINTS; i++) {
+        const x = i / (POINTS - 1);
+        const env = 0.18 + 0.82 * Math.exp(-x * 2.6);
+        const wave =
+            0.55 * Math.abs(Math.sin(t * 3.1 + i * 0.35)) +
+            0.45 * Math.abs(Math.sin(t * 5.3 - i * 0.8) * Math.cos(t * 1.7 + i * 0.21));
+        const spike = Math.sin(t * 7 + i * 1.9) > 0.92 ? 0.35 : 0;
+        raw.push(Math.min(1, env * (wave + spike) * 1.7));
+    }
+    return raw.map((v, i) => {
+        const l = raw[Math.max(0, i - 1)];
+        const r = raw[Math.min(POINTS - 1, i + 1)];
+        return 2 + ((l + v * 2 + r) / 4) * (WAVE_H - 6);
+    });
+}
 
 function sector(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
     const rad = (d: number) => ((d - 90) * Math.PI) / 180;
@@ -160,42 +175,66 @@ const Arm = React.memo(function Arm() {
 // 模拟音谱：播放时随时间起伏，不是真实频谱
 function Spectrum(props: { playing: boolean }) {
     const { playing } = props;
-    const [tick, setTick] = useState(0);
+    const [frame, setFrame] = useState<{ hs: number[]; peaks: number[] }>({
+        hs: new Array(POINTS).fill(2),
+        peaks: new Array(POINTS).fill(0),
+    });
 
     useEffect(() => {
         if (!playing) {
+            setFrame({ hs: new Array(POINTS).fill(2), peaks: new Array(POINTS).fill(0) });
             return;
         }
         const start = Date.now();
         const timer = setInterval(() => {
-            setTick((Date.now() - start) / 1000);
-        }, 90);
+            const hs = computeWave((Date.now() - start) / 1000);
+            setFrame(prev => ({
+                hs,
+                // 顶部小白点：被推高后缓慢回落
+                peaks: hs.map((h, i) => Math.max(h, prev.peaks[i] - 1)),
+            }));
+        }, 70);
         return () => clearInterval(timer);
     }, [playing]);
 
+    const { hs, peaks } = frame;
+    let d = `M0 ${WAVE_H}`;
+    for (let i = 0; i < POINTS; i++) {
+        d += ` L${(i * SPECTRUM_STEP).toFixed(1)} ${(WAVE_H - hs[i]).toFixed(1)}`;
+    }
+    d += ` L${SPECTRUM_W} ${WAVE_H} Z`;
+
     return (
         <Svg width={SPECTRUM_W} height={SPECTRUM_H} viewBox={`0 0 ${SPECTRUM_W} ${SPECTRUM_H}`}>
-            {barColors.map((color, i) => {
-                let h = BAR_MIN;
-                if (playing) {
-                    const env = Math.sin((Math.PI * (i + 0.5)) / BAR_COUNT) * 0.6 + 0.4;
-                    const v = Math.abs(
-                        Math.sin(tick * 5 + i * 0.4) * Math.cos(tick * 2 + i * 0.17),
-                    );
-                    h = BAR_MIN + v * env * (BAR_MAX - BAR_MIN);
-                }
-                return (
-                    <Rect
-                        key={i}
-                        x={i * BAR_STEP + 1}
-                        y={(SPECTRUM_H - h) / 2}
-                        width={1}
-                        height={h}
-                        rx={0.5}
-                        fill={color}
-                    />
-                );
-            })}
+            <Defs>
+                <LinearGradient id="wave" x1="0" y1={WAVE_H} x2="0" y2="0" gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor="#22d3ee" />
+                    <Stop offset="0.45" stopColor="#4ade80" />
+                    <Stop offset="0.75" stopColor="#facc15" />
+                    <Stop offset="1" stopColor="#ef4444" />
+                </LinearGradient>
+                <LinearGradient id="reflect" x1="0" y1={WAVE_H} x2="0" y2={WAVE_H - REFLECT_H} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor="#22d3ee" stopOpacity={0.3} />
+                    <Stop offset="1" stopColor="#22d3ee" stopOpacity={0} />
+                </LinearGradient>
+            </Defs>
+            <Path d={d} fill="url(#wave)" />
+            <Path d={d} fill="url(#reflect)" transform={`translate(0 ${WAVE_H * 2}) scale(1 -1)`} />
+            <Rect x={0} y={WAVE_H} width={SPECTRUM_W} height={1} fill="#22d3ee" opacity={0.8} />
+            {playing
+                ? peaks.map((p, i) =>
+                    i % 2 === 0 && p > hs[i] + 1.5 ? (
+                        <Circle
+                            key={i}
+                            cx={i * SPECTRUM_STEP}
+                            cy={WAVE_H - p - 2}
+                            r={0.8}
+                            fill="#ffffff"
+                            opacity={0.85}
+                        />
+                    ) : null,
+                )
+                : null}
         </Svg>
     );
 }
