@@ -55,26 +55,31 @@ function seeded(seed: number) {
     };
 }
 
-// ---------- 纸套：酒红旧纸面 + 紫色柔光 + 纸纹 + 字（风格取自设计稿，纯代码绘制） ----------
+// ---------- 纸套：旧纸封套（纸面、颗粒、磨损、折痕、压痕），中间的图渐变融进纸面 ----------
 const paperRnd = seeded(77123);
-const paperSpecks = Array.from({ length: 220 }, () => ({
+const paperSpecks = Array.from({ length: 320 }, () => ({
     x: paperRnd(),
     y: paperRnd(),
-    r: 0.25 + paperRnd() * 0.9,
+    r: 0.25 + paperRnd() * 1.0,
     light: paperRnd() > 0.45,
-    a: 0.03 + paperRnd() * 0.09,
+    a: 0.03 + paperRnd() * 0.1,
 }));
-const paperScratches = Array.from({ length: 26 }, () => ({
+const paperScratches = Array.from({ length: 34 }, () => ({
     x: paperRnd(),
     y: paperRnd(),
-    dx: (paperRnd() - 0.5) * 0.14,
-    dy: (paperRnd() - 0.5) * 0.14,
-    a: 0.04 + paperRnd() * 0.08,
+    dx: (paperRnd() - 0.5) * 0.18,
+    dy: (paperRnd() - 0.5) * 0.18,
+    a: 0.04 + paperRnd() * 0.1,
 }));
+// 封套图区域：占中间一段，上下左右都渐变进纸面
+const ART_TOP = SLEEVE_SIZE * 0.1;
+const ART_H = SLEEVE_SIZE * 0.72;
 
 const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
     const { layer } = props;
     const s = SLEEVE_SIZE;
+    const ringCx = CX;
+    const ringCy = CY - SLEEVE_Y;
     const font = { fill: "#f4dfe4" } as const;
     return (
         <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -84,28 +89,54 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                     <Stop offset="0.55" stopColor="#4a1626" />
                     <Stop offset="1" stopColor="#2e0e18" />
                 </LinearGradient>
-                <RadialGradient id="sv-glow" cx={s * 0.5} cy={s * 0.5} r={s * 0.42} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0" stopColor="#a03cc8" stopOpacity={0.4} />
-                    <Stop offset="0.6" stopColor="#7a2a9a" stopOpacity={0.14} />
+                <RadialGradient id="sv-glow" cx={s * 0.45} cy={s * 0.5} r={s * 0.42} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor="#a03cc8" stopOpacity={0.34} />
+                    <Stop offset="0.6" stopColor="#7a2a9a" stopOpacity={0.12} />
                     <Stop offset="1" stopColor="#7a2a9a" stopOpacity={0} />
                 </RadialGradient>
-                <LinearGradient id="sv-top" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.7} />
-                    <Stop offset="1" stopColor="#1c0710" stopOpacity={0} />
+                {/* 图片四周融进纸面：用与纸面同色的渐变盖住图片边缘 */}
+                <LinearGradient id="sv-fade-top" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#5c2134" stopOpacity={1} />
+                    <Stop offset="0.45" stopColor="#5c2134" stopOpacity={0.85} />
+                    <Stop offset="1" stopColor="#5c2134" stopOpacity={0} />
                 </LinearGradient>
-                <LinearGradient id="sv-bottom" x1="0" y1="1" x2="0" y2="0">
-                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.85} />
-                    <Stop offset="1" stopColor="#1c0710" stopOpacity={0} />
+                <LinearGradient id="sv-fade-bottom" x1="0" y1="1" x2="0" y2="0">
+                    <Stop offset="0" stopColor="#35101b" stopOpacity={1} />
+                    <Stop offset="0.5" stopColor="#35101b" stopOpacity={0.85} />
+                    <Stop offset="1" stopColor="#35101b" stopOpacity={0} />
+                </LinearGradient>
+                <LinearGradient id="sv-fade-left" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0" stopColor="#4a1626" stopOpacity={0.95} />
+                    <Stop offset="1" stopColor="#4a1626" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-sheen" x1="0" y1="0" x2="0.9" y2="1">
                     <Stop offset="0" stopColor="#ffdce4" stopOpacity={0.14} />
                     <Stop offset="0.35" stopColor="#ffffff" stopOpacity={0} />
-                    <Stop offset="1" stopColor="#000000" stopOpacity={0.28} />
+                    <Stop offset="1" stopColor="#000000" stopOpacity={0.3} />
                 </LinearGradient>
-                <LinearGradient id="sv-edge" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor="#ffc8d2" stopOpacity={0.22} />
+                <LinearGradient id="sv-edge-l" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0" stopColor="#ffc8d2" stopOpacity={0.24} />
                     <Stop offset="1" stopColor="#ffc8d2" stopOpacity={0} />
                 </LinearGradient>
+                {/* 四周的暗角，压出纸张厚度 */}
+                <LinearGradient id="sv-in-t" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#12040a" stopOpacity={0.4} />
+                    <Stop offset="1" stopColor="#12040a" stopOpacity={0} />
+                </LinearGradient>
+                <LinearGradient id="sv-in-b" x1="0" y1="1" x2="0" y2="0">
+                    <Stop offset="0" stopColor="#12040a" stopOpacity={0.5} />
+                    <Stop offset="1" stopColor="#12040a" stopOpacity={0} />
+                </LinearGradient>
+                <LinearGradient id="sv-in-r" x1="1" y1="0" x2="0" y2="0">
+                    <Stop offset="0" stopColor="#12040a" stopOpacity={0.35} />
+                    <Stop offset="1" stopColor="#12040a" stopOpacity={0} />
+                </LinearGradient>
+                {/* 唱片在套里压出的圆形压痕 */}
+                <RadialGradient id="sv-ring" cx={ringCx} cy={ringCy} r={R * 1.02} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0.93" stopColor="#ffd7df" stopOpacity={0} />
+                    <Stop offset="0.975" stopColor="#ffd7df" stopOpacity={0.16} />
+                    <Stop offset="1" stopColor="#ffd7df" stopOpacity={0} />
+                </RadialGradient>
             </Defs>
             {layer === "base" ? (
                 <>
@@ -114,71 +145,113 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                 </>
             ) : (
                 <>
-                    {/* 封面图染上纸面的酒红色，上下压暗让字母清楚 */}
-                    <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.32} />
+                    {/* 图片的上、下、左边缘渐变进纸面 */}
+                    <Rect x={0} y={ART_TOP - 1} width={s} height={ART_H * 0.42} fill="url(#sv-fade-top)" />
+                    <Rect x={0} y={ART_TOP + ART_H * 0.5} width={s} height={ART_H * 0.5 + 1} fill="url(#sv-fade-bottom)" />
+                    <Rect x={0} y={ART_TOP} width={s * 0.14} height={ART_H} fill="url(#sv-fade-left)" />
+                    {/* 图片染上纸面的酒红和紫色 */}
+                    <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.22} />
                     <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
-                    <Rect x={0} y={0} width={s} height={s * 0.34} fill="url(#sv-top)" />
-                    <Rect x={0} y={s * 0.58} width={s} height={s * 0.42} fill="url(#sv-bottom)" />
-            {/* 旧纸的颗粒和划痕 */}
-            {paperSpecks.map((d, i) => (
-                <Circle
-                    key={`sp${i}`}
-                    cx={d.x * s}
-                    cy={d.y * s}
-                    r={d.r}
-                    fill={d.light ? "#ffd7df" : "#12040a"}
-                    fillOpacity={d.a}
-                />
-            ))}
-            {paperScratches.map((d, i) => (
-                <Path
-                    key={`sc${i}`}
-                    d={`M${d.x * s} ${d.y * s} L${(d.x + d.dx) * s} ${(d.y + d.dy) * s}`}
-                    stroke="#ffd7df"
-                    strokeOpacity={d.a}
-                    strokeWidth={0.7}
-                />
-            ))}
-            {/* 左侧磨边高光 */}
-            <Rect x={0} y={0} width={s * 0.05} height={s} fill="url(#sv-edge)" />
-            <Rect x={0} y={0} width={s} height={s} fill="url(#sv-sheen)" />
-            <SvgText x={s * 0.1} y={s * 0.115} {...font} fillOpacity={0.88} fontSize={s * 0.06} letterSpacing={s * 0.026}>
-                HANSONG
-            </SvgText>
-            <SvgText x={s * 0.1} y={s * 0.8} {...font} fillOpacity={0.82} fontSize={s * 0.04} letterSpacing={s * 0.014}>
-                MUSIC
-            </SvgText>
-            <SvgText x={s * 0.1} y={s * 0.856} {...font} fillOpacity={0.7} fontSize={s * 0.036} letterSpacing={s * 0.012}>
-                MUSIC COLLECTION
-            </SvgText>
-            <SvgText x={s * 0.1} y={s * 0.92} {...font} fillOpacity={0.55} fontSize={s * 0.03} letterSpacing={s * 0.012}>
-                CATALOG 001
-            </SvgText>
-            {/* 封套底部折边线 */}
-            <Path
-                d={`M${s * 0.04} ${s * 0.965} L${s * 0.3} ${s * 0.9} L${s * 0.62} ${s * 0.9}`}
-                stroke="#000000"
-                strokeOpacity={0.35}
-                strokeWidth={1.4}
-                fill="none"
-            />
-            <Rect
-                x={0.6}
-                y={0.6}
-                width={s - 1.2}
-                height={s - 1.2}
-                rx={SLEEVE_R}
-                fill="none"
-                stroke="#ffc8d2"
-                strokeOpacity={0.35}
-                strokeWidth={1.2}
-            />
+                    {/* 纸的颗粒、划痕 */}
+                    {paperSpecks.map((d, i) => (
+                        <Circle
+                            key={`sp${i}`}
+                            cx={d.x * s}
+                            cy={d.y * s}
+                            r={d.r}
+                            fill={d.light ? "#ffd7df" : "#12040a"}
+                            fillOpacity={d.a}
+                        />
+                    ))}
+                    {paperScratches.map((d, i) => (
+                        <Path
+                            key={`sc${i}`}
+                            d={`M${d.x * s} ${d.y * s} L${(d.x + d.dx) * s} ${(d.y + d.dy) * s}`}
+                            stroke="#ffd7df"
+                            strokeOpacity={d.a}
+                            strokeWidth={0.7}
+                        />
+                    ))}
+                    {/* 圆形压痕 */}
+                    <Rect x={0} y={0} width={s} height={s} fill="url(#sv-ring)" />
+                    {/* 暗角和斜向柔光 */}
+                    <Rect x={0} y={0} width={s} height={s * 0.12} fill="url(#sv-in-t)" />
+                    <Rect x={0} y={s * 0.86} width={s} height={s * 0.14} fill="url(#sv-in-b)" />
+                    <Rect x={s * 0.93} y={0} width={s * 0.07} height={s} fill="url(#sv-in-r)" />
+                    <Rect x={0} y={0} width={s} height={s} fill="url(#sv-sheen)" />
+                    {/* 左侧装订折痕：一亮一暗两条竖线 */}
+                    <Rect x={0} y={0} width={s * 0.05} height={s} fill="url(#sv-edge-l)" />
+                    <Path d={`M${s * 0.035} 0 L${s * 0.035} ${s}`} stroke="#12040a" strokeOpacity={0.32} strokeWidth={1.2} />
+                    <Path d={`M${s * 0.035 + 1.3} 0 L${s * 0.035 + 1.3} ${s}`} stroke="#ffd7df" strokeOpacity={0.12} strokeWidth={1} />
+                    {/* 字：先画一层暗影再画字，像压印 */}
+                    <SvgText x={s * 0.1 + 1} y={s * 0.115 + 1.2} fill="#12040a" fillOpacity={0.5} fontSize={s * 0.06} letterSpacing={s * 0.026}>
+                        HANSONG
+                    </SvgText>
+                    <SvgText x={s * 0.1} y={s * 0.115} {...font} fillOpacity={0.9} fontSize={s * 0.06} letterSpacing={s * 0.026}>
+                        HANSONG
+                    </SvgText>
+                    <SvgText x={s * 0.1 + 1} y={s * 0.8 + 1} fill="#12040a" fillOpacity={0.5} fontSize={s * 0.04} letterSpacing={s * 0.014}>
+                        MUSIC
+                    </SvgText>
+                    <SvgText x={s * 0.1} y={s * 0.8} {...font} fillOpacity={0.84} fontSize={s * 0.04} letterSpacing={s * 0.014}>
+                        MUSIC
+                    </SvgText>
+                    <SvgText x={s * 0.1} y={s * 0.856} {...font} fillOpacity={0.72} fontSize={s * 0.036} letterSpacing={s * 0.012}>
+                        MUSIC COLLECTION
+                    </SvgText>
+                    <SvgText x={s * 0.1} y={s * 0.92} {...font} fillOpacity={0.55} fontSize={s * 0.03} letterSpacing={s * 0.012}>
+                        CATALOG 001
+                    </SvgText>
+                    {/* 封套底部折边（开口）线 */}
+                    <Path
+                        d={`M${s * 0.04} ${s * 0.965} L${s * 0.3} ${s * 0.9} L${s * 0.62} ${s * 0.9}`}
+                        stroke="#000000"
+                        strokeOpacity={0.38}
+                        strokeWidth={1.5}
+                        fill="none"
+                    />
+                    <Path
+                        d={`M${s * 0.04} ${s * 0.965 + 1.5} L${s * 0.3} ${s * 0.9 + 1.5} L${s * 0.62} ${s * 0.9 + 1.5}`}
+                        stroke="#ffd7df"
+                        strokeOpacity={0.12}
+                        strokeWidth={1}
+                        fill="none"
+                    />
+                    {/* 纸边磨损：浅色细线 + 断续虚线 */}
+                    <Rect
+                        x={0.6}
+                        y={0.6}
+                        width={s - 1.2}
+                        height={s - 1.2}
+                        rx={SLEEVE_R}
+                        fill="none"
+                        stroke="#ffc8d2"
+                        strokeOpacity={0.38}
+                        strokeWidth={1.2}
+                    />
+                    <Rect
+                        x={2.6}
+                        y={2.6}
+                        width={s - 5.2}
+                        height={s - 5.2}
+                        rx={SLEEVE_R}
+                        fill="none"
+                        stroke="#ffd7df"
+                        strokeOpacity={0.1}
+                        strokeWidth={0.8}
+                        strokeDasharray="9 7 3 11 14 5"
+                    />
+                    {/* 磨白的四角 */}
+                    {[
+                        [0, 0],
+                        [s, 0],
+                        [0, s],
+                        [s, s],
+                    ].map(([x, y], i) => (
+                        <Circle key={`cn${i}`} cx={x} cy={y} r={s * 0.05} fill="#ffd7df" fillOpacity={0.1} />
+                    ))}
                 </>
             )}
-            {layer === "top" ? (
-                <>
-                </>
-            ) : null}
         </Svg>
     );
 });
@@ -556,7 +629,7 @@ export default function VinylPlayer() {
                         <View style={styles.sleeve}>
                             <Sleeve layer="base" />
                             <FastImage
-                                style={StyleSheet.absoluteFill}
+                                style={styles.sleeveArt}
                                 source={musicItem?.artwork}
                                 placeholderSource={ImgAsset.albumDefault}
                             />
@@ -629,6 +702,13 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     backgroundColor: "#4a1626",
         elevation: 10,
+    },
+    sleeveArt: {
+        position: "absolute",
+        left: 0,
+        top: ART_TOP,
+        width: SLEEVE_SIZE,
+        height: ART_H,
     },
     disc: {
         position: "absolute",
