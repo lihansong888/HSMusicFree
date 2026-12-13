@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, LayoutChangeEvent, StyleSheet, View } from "react-native";
 import Svg, {
     Circle,
-    ClipPath,
     Defs,
     G,
     LinearGradient,
@@ -32,7 +31,7 @@ const SLEEVE_SIZE = W * 0.82;
 const SLEEVE_Y = W * 0.045;
 const SLEEVE_R = W * 0.012;
 // 唱片
-const R = W * 0.4;
+const R = W * 0.37;
 const CX = W * 0.6;
 const CY = W * 0.47;
 const DISC_D = R * 2;
@@ -55,37 +54,46 @@ function seeded(seed: number) {
         return (s - 1) / 2147483646;
     };
 }
-const rnd = seeded(20261213);
-const grooveAlpha = Array.from({ length: 130 }, () => 0.02 + rnd() * 0.09);
-const sparkles = Array.from({ length: 90 }, () => ({
-    r: 0.42 + rnd() * 0.55,
-    a: rnd() * Math.PI * 2,
-    len: 0.05 + rnd() * 0.35,
-    alpha: 0.03 + rnd() * 0.1,
+
+// ---------- 纸套：酒红旧纸面 + 紫色柔光 + 纸纹 + 字（风格取自设计稿，纯代码绘制） ----------
+const paperRnd = seeded(77123);
+const paperSpecks = Array.from({ length: 220 }, () => ({
+    x: paperRnd(),
+    y: paperRnd(),
+    r: 0.25 + paperRnd() * 0.9,
+    light: paperRnd() > 0.45,
+    a: 0.03 + paperRnd() * 0.09,
 }));
-const separators = [0.93, 0.82, 0.7, 0.58, 0.47];
+const paperScratches = Array.from({ length: 26 }, () => ({
+    x: paperRnd(),
+    y: paperRnd(),
+    dx: (paperRnd() - 0.5) * 0.14,
+    dy: (paperRnd() - 0.5) * 0.14,
+    a: 0.04 + paperRnd() * 0.08,
+}));
 
-function arcPath(cx: number, cy: number, r: number, a0: number, a1: number) {
-    const x0 = cx + r * Math.cos(a0);
-    const y0 = cy + r * Math.sin(a0);
-    const x1 = cx + r * Math.cos(a1);
-    const y1 = cy + r * Math.sin(a1);
-    const large = a1 - a0 > Math.PI ? 1 : 0;
-    return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-}
-
-// ---------- 纸套（盖在封面图上的光影和字） ----------
-const SleeveOverlay = React.memo(function SleeveOverlay() {
+const Sleeve = React.memo(function Sleeve() {
     const s = SLEEVE_SIZE;
+    const font = { fill: "#f4dfe4" } as const;
     return (
         <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} style={StyleSheet.absoluteFill} pointerEvents="none">
             <Defs>
+                <LinearGradient id="sv-paper" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0" stopColor="#6a283c" />
+                    <Stop offset="0.55" stopColor="#4a1626" />
+                    <Stop offset="1" stopColor="#2e0e18" />
+                </LinearGradient>
+                <RadialGradient id="sv-glow" cx={s * 0.5} cy={s * 0.5} r={s * 0.42} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor="#a03cc8" stopOpacity={0.4} />
+                    <Stop offset="0.6" stopColor="#7a2a9a" stopOpacity={0.14} />
+                    <Stop offset="1" stopColor="#7a2a9a" stopOpacity={0} />
+                </RadialGradient>
                 <LinearGradient id="sv-top" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.78} />
+                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.55} />
                     <Stop offset="1" stopColor="#1c0710" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-bottom" x1="0" y1="1" x2="0" y2="0">
-                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.85} />
+                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.7} />
                     <Stop offset="1" stopColor="#1c0710" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-sheen" x1="0" y1="0" x2="0.9" y2="1">
@@ -93,20 +101,48 @@ const SleeveOverlay = React.memo(function SleeveOverlay() {
                     <Stop offset="0.35" stopColor="#ffffff" stopOpacity={0} />
                     <Stop offset="1" stopColor="#000000" stopOpacity={0.28} />
                 </LinearGradient>
+                <LinearGradient id="sv-edge" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0" stopColor="#ffc8d2" stopOpacity={0.22} />
+                    <Stop offset="1" stopColor="#ffc8d2" stopOpacity={0} />
+                </LinearGradient>
             </Defs>
+            <Rect x={0} y={0} width={s} height={s} fill="url(#sv-paper)" />
+            <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
             <Rect x={0} y={0} width={s} height={s * 0.3} fill="url(#sv-top)" />
             <Rect x={0} y={s * 0.62} width={s} height={s * 0.38} fill="url(#sv-bottom)" />
+            {/* 旧纸的颗粒和划痕 */}
+            {paperSpecks.map((d, i) => (
+                <Circle
+                    key={`sp${i}`}
+                    cx={d.x * s}
+                    cy={d.y * s}
+                    r={d.r}
+                    fill={d.light ? "#ffd7df" : "#12040a"}
+                    fillOpacity={d.a}
+                />
+            ))}
+            {paperScratches.map((d, i) => (
+                <Path
+                    key={`sc${i}`}
+                    d={`M${d.x * s} ${d.y * s} L${(d.x + d.dx) * s} ${(d.y + d.dy) * s}`}
+                    stroke="#ffd7df"
+                    strokeOpacity={d.a}
+                    strokeWidth={0.7}
+                />
+            ))}
+            {/* 左侧磨边高光 */}
+            <Rect x={0} y={0} width={s * 0.05} height={s} fill="url(#sv-edge)" />
             <Rect x={0} y={0} width={s} height={s} fill="url(#sv-sheen)" />
-            <SvgText x={s * 0.08} y={s * 0.115} fill="#f4dfe4" fillOpacity={0.9} fontSize={s * 0.058} letterSpacing={s * 0.02}>
-                HANSØ
+            <SvgText x={s * 0.1} y={s * 0.115} {...font} fillOpacity={0.88} fontSize={s * 0.06} letterSpacing={s * 0.026}>
+                HANSONG
             </SvgText>
-            <SvgText x={s * 0.08} y={s * 0.82} fill="#f4dfe4" fillOpacity={0.85} fontSize={s * 0.04} letterSpacing={s * 0.012}>
+            <SvgText x={s * 0.1} y={s * 0.8} {...font} fillOpacity={0.82} fontSize={s * 0.04} letterSpacing={s * 0.014}>
                 MUSIC
             </SvgText>
-            <SvgText x={s * 0.08} y={s * 0.875} fill="#f4dfe4" fillOpacity={0.7} fontSize={s * 0.036} letterSpacing={s * 0.01}>
+            <SvgText x={s * 0.1} y={s * 0.856} {...font} fillOpacity={0.7} fontSize={s * 0.036} letterSpacing={s * 0.012}>
                 MUSIC COLLECTION
             </SvgText>
-            <SvgText x={s * 0.08} y={s * 0.925} fill="#f4dfe4" fillOpacity={0.55} fontSize={s * 0.032} letterSpacing={s * 0.01}>
+            <SvgText x={s * 0.1} y={s * 0.92} {...font} fillOpacity={0.55} fontSize={s * 0.03} letterSpacing={s * 0.012}>
                 CATALOG 001
             </SvgText>
             {/* 封套底部折边线 */}
@@ -132,176 +168,82 @@ const SleeveOverlay = React.memo(function SleeveOverlay() {
     );
 });
 
-// ---------- 唱片本体（随盘转动的部分） ----------
+// ---------- 唱片（沿用之前的画法）：细沟槽 + 曲目分隔带 + 红色标贴 ----------
+function sector(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
+    const rad = (d: number) => ((d - 90) * Math.PI) / 180;
+    const x1 = cx + r * Math.cos(rad(startDeg));
+    const y1 = cy + r * Math.sin(rad(startDeg));
+    const x2 = cx + r * Math.cos(rad(endDeg));
+    const y2 = cy + r * Math.sin(rad(endDeg));
+    return `M${cx} ${cy} L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2} Z`;
+}
+const grooves: number[] = [];
+for (let r = 54; r <= 124; r += 2.2) {
+    grooves.push(r);
+}
+const trackGaps = [66, 86, 106];
+
 const Disc = React.memo(function Disc() {
-    const c = R;
-    const labelR = R * 0.37;
-    const textR = labelR * 0.79;
-    const hubS = R * 0.145;
     return (
-        <Svg width={DISC_D} height={DISC_D} viewBox={`0 0 ${DISC_D} ${DISC_D}`}>
+        <Svg width={DISC_D} height={DISC_D} viewBox="0 0 260 260">
             <Defs>
-                <RadialGradient id="dc-face" cx={c - R * 0.25} cy={c - R * 0.3} r={R * 1.1} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0" stopColor="#26262b" />
-                    <Stop offset="0.5" stopColor="#131316" />
-                    <Stop offset="0.9" stopColor="#0a0a0c" />
-                    <Stop offset="1" stopColor="#060607" />
+                <RadialGradient id="label" cx="35%" cy="30%" r="80%">
+                    <Stop offset="0" stopColor="#cf3a4a" />
+                    <Stop offset="0.6" stopColor="#9b1f2e" />
+                    <Stop offset="1" stopColor="#6f1420" />
                 </RadialGradient>
-                <RadialGradient id="dc-label" cx={c - labelR * 0.35} cy={c - labelR * 0.4} r={labelR * 1.2} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0" stopColor="#f0284c" />
-                    <Stop offset="0.6" stopColor="#c81438" />
-                    <Stop offset="1" stopColor="#8f0f28" />
-                </RadialGradient>
-                <LinearGradient id="dc-hub" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0" stopColor="#3c3c42" />
-                    <Stop offset="0.5" stopColor="#17171a" />
-                    <Stop offset="1" stopColor="#050506" />
-                </LinearGradient>
-                <LinearGradient id="dc-ring" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0" stopColor="#f4f6f8" />
-                    <Stop offset="0.5" stopColor="#7d828a" />
-                    <Stop offset="1" stopColor="#e2e5ea" />
-                </LinearGradient>
-                <Path
-                    id="dc-text"
-                    d={`M${c} ${c - textR} A${textR} ${textR} 0 1 1 ${c} ${c + textR} A${textR} ${textR} 0 1 1 ${c} ${c - textR}`}
-                />
+                <Path id="ring" d="M89 130 a41 41 0 1 1 82 0 a41 41 0 1 1 -82 0" />
             </Defs>
-            <Circle cx={c} cy={c} r={R} fill="url(#dc-face)" />
-            {/* 沟槽 */}
-            {grooveAlpha.map((a, i) => {
-                const rr = R * (0.395 + ((0.985 - 0.395) * i) / 129);
-                const near = separators.some(sp => Math.abs(rr / R - sp) < 0.012);
-                return (
-                    <Circle
-                        key={`g${i}`}
-                        cx={c}
-                        cy={c}
-                        r={rr}
-                        fill="none"
-                        stroke={near ? "#d2d7e1" : "#c8cdda"}
-                        strokeOpacity={near ? 0.16 : a}
-                        strokeWidth={near ? R * 0.012 : 1}
-                    />
-                );
-            })}
-            {/* 沟槽里的微光碎弧 */}
-            {sparkles.map((s, i) => (
-                <Path
-                    key={`s${i}`}
-                    d={arcPath(c, c, R * s.r, s.a, s.a + s.len)}
+            <Circle cx={130} cy={130} r={130} fill="#0d0d0d" />
+            {grooves.map((r, i) => (
+                <Circle
+                    key={r}
+                    cx={130}
+                    cy={130}
+                    r={r}
                     fill="none"
-                    stroke="#dce4f0"
-                    strokeOpacity={s.alpha}
+                    stroke="#ffffff"
+                    strokeOpacity={i % 2 === 0 ? 0.05 : 0.015}
                     strokeWidth={1.1}
-                    strokeLinecap="round"
                 />
             ))}
-            {/* 红色标贴 */}
-            <Circle cx={c} cy={c} r={labelR} fill="url(#dc-label)" />
-            <Circle cx={c} cy={c} r={labelR - 1} fill="none" stroke="#000000" strokeOpacity={0.35} strokeWidth={1.6} />
-            <Circle cx={c} cy={c} r={labelR * 0.94} fill="none" stroke="#ffffff" strokeOpacity={0.2} strokeWidth={1} />
-            <Circle cx={c} cy={c} r={labelR * 0.62} fill="none" stroke="#ffffff" strokeOpacity={0.2} strokeWidth={1} />
-            <SvgText fill="#ffeef0" fillOpacity={0.95} fontSize={R * 0.072} fontWeight="bold" letterSpacing={0.7}>
-                <TextPath href="#dc-text">HANSONG MUSIC · 寒松音乐 · CATALOG 001 · </TextPath>
+            {trackGaps.map(r => (
+                <Circle
+                    key={`gap${r}`}
+                    cx={130}
+                    cy={130}
+                    r={r}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeOpacity={0.12}
+                    strokeWidth={1.4}
+                />
+            ))}
+            <Circle cx={130} cy={130} r={127} fill="none" stroke="#2a2a2a" strokeWidth={3} />
+            <Circle cx={130} cy={130} r={129} fill="none" stroke="#ffffff" strokeOpacity={0.1} strokeWidth={1} />
+            <Circle cx={130} cy={130} r={52} fill="url(#label)" stroke="#4f0e17" strokeWidth={2} />
+            <SvgText fill="#ffd9dd" fontSize={8.5} letterSpacing={2.2} opacity={0.9}>
+                <TextPath href="#ring">HANSONG MUSIC · 寒松音乐 · </TextPath>
             </SvgText>
-            <Circle cx={c + labelR * 0.5} cy={c + labelR * 0.34} r={R * 0.014} fill="#ffd23c" fillOpacity={0.95} />
-            {/* 中心：倒角黑方块 + 金属环 + 主轴孔 */}
-            <Rect
-                x={c - hubS}
-                y={c - hubS}
-                width={hubS * 2}
-                height={hubS * 2}
-                rx={hubS * 0.38}
-                fill="url(#dc-hub)"
-                stroke="#ffffff"
-                strokeOpacity={0.28}
-                strokeWidth={1.2}
-            />
-            <Circle cx={c} cy={c} r={R * 0.058} fill="none" stroke="url(#dc-ring)" strokeWidth={R * 0.02} />
-            <Circle cx={c} cy={c} r={R * 0.03} fill="#0a0a0c" />
-            <Circle cx={c - R * 0.012} cy={c - R * 0.014} r={R * 0.008} fill="#ffffff" fillOpacity={0.75} />
         </Svg>
     );
 });
 
-// ---------- 唱片下方：投影和盘边厚度（不转） ----------
-const DiscShadow = React.memo(function DiscShadow() {
-    const pad = R * 0.2;
-    const size = DISC_D + pad * 2;
-    const c = size / 2;
+// 固定不转的反光，高光不随唱片转动
+const Sheen = React.memo(function Sheen() {
     return (
-        <Svg
-            width={size}
-            height={size}
-            viewBox={`0 0 ${size} ${size}`}
-            style={{ position: "absolute", left: -pad, top: -pad }}
-            pointerEvents="none">
+        <Svg width={DISC_D} height={DISC_D} viewBox="0 0 260 260" style={StyleSheet.absoluteFill} pointerEvents="none">
             <Defs>
-                <RadialGradient id="ds-shadow" cx={c} cy={c} r={R * 1.04} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0.53" stopColor="#000000" stopOpacity={0.55} />
-                    <Stop offset="0.85" stopColor="#000000" stopOpacity={0.38} />
-                    <Stop offset="1" stopColor="#000000" stopOpacity={0} />
-                </RadialGradient>
-                <LinearGradient id="ds-edge" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#3a3a40" />
-                    <Stop offset="0.5" stopColor="#17171a" />
-                    <Stop offset="1" stopColor="#050506" />
-                </LinearGradient>
-            </Defs>
-            <Circle cx={c + W * 0.018} cy={c + W * 0.035} r={R * 1.04} fill="url(#ds-shadow)" />
-            <Circle cx={c} cy={c + W * 0.0075} r={R} fill="url(#ds-edge)" />
-        </Svg>
-    );
-});
-
-// ---------- 不转的镜面高光和盘缘轮廓光 ----------
-const DiscHighlight = React.memo(function DiscHighlight() {
-    const c = R;
-    return (
-        <Svg width={DISC_D} height={DISC_D} viewBox={`0 0 ${DISC_D} ${DISC_D}`} style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Defs>
-                <ClipPath id="dh-clip">
-                    <Circle cx={c} cy={c} r={R} />
-                </ClipPath>
-                <LinearGradient id="dh-band" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#becdeb" stopOpacity={0} />
-                    <Stop offset="0.5" stopColor="#c8d7f5" stopOpacity={1} />
-                    <Stop offset="1" stopColor="#becdeb" stopOpacity={0} />
-                </LinearGradient>
-                <RadialGradient id="dh-glow" cx={c - R * 0.55} cy={c - R * 0.6} r={R * 1.15} gradientUnits="userSpaceOnUse">
-                    <Stop offset="0" stopColor="#fff0eb" stopOpacity={0.2} />
-                    <Stop offset="0.5" stopColor="#fff0eb" stopOpacity={0.05} />
-                    <Stop offset="1" stopColor="#fff0eb" stopOpacity={0} />
+                <RadialGradient id="sheen" cx="130" cy="130" r="128" gradientUnits="userSpaceOnUse">
+                    <Stop offset="0.2" stopColor="#ffffff" stopOpacity={0} />
+                    <Stop offset="0.7" stopColor="#ffffff" stopOpacity={0.18} />
+                    <Stop offset="1" stopColor="#ffffff" stopOpacity={0.06} />
                 </RadialGradient>
             </Defs>
-            <G clipPath="url(#dh-clip)">
-                {[
-                    [-0.65, 0.2],
-                    [2.45, 0.13],
-                ].map(([rot, alpha], i) => (
-                    <G key={i} transform={`rotate(${(rot * 180) / Math.PI} ${c} ${c})`}>
-                        <Rect x={0} y={c - R * 0.42} width={DISC_D} height={R * 0.84} fill="url(#dh-band)" opacity={alpha} />
-                    </G>
-                ))}
-                <Rect x={0} y={0} width={DISC_D} height={DISC_D} fill="url(#dh-glow)" />
-            </G>
-            <Path
-                d={arcPath(c, c, R - 1, Math.PI * 0.95, Math.PI * 1.65)}
-                stroke="#e6ebf5"
-                strokeOpacity={0.55}
-                strokeWidth={1.8}
-                fill="none"
-                strokeLinecap="round"
-            />
-            <Path
-                d={arcPath(c, c, R - 1, Math.PI * 0.05, Math.PI * 0.55)}
-                stroke="#ffffff"
-                strokeOpacity={0.14}
-                strokeWidth={1.4}
-                fill="none"
-                strokeLinecap="round"
-            />
+            <Path d={sector(130, 130, 128, 18, 62)} fill="url(#sheen)" />
+            <Path d={sector(130, 130, 128, 198, 242)} fill="url(#sheen)" opacity={0.7} />
+            <Circle cx={130} cy={130} r={7} fill="#cfcfcf" stroke="#2b2b2b" strokeWidth={2} />
+            <Circle cx={130} cy={130} r={4} fill="#120c0d" />
         </Svg>
     );
 });
@@ -595,18 +537,12 @@ export default function VinylPlayer() {
             {scale > 0 ? (
                 <View style={{ width: W * scale, height: TOTAL_H * scale }}>
                     <View style={[styles.design, { transform: [{ scale }] }]}>
-                        {/* 纸套：封面图 + 光影 + 字 */}
+                        {/* 纸套 */}
                         <View style={styles.sleeve}>
-                            <FastImage
-                                style={StyleSheet.absoluteFill}
-                                source={musicItem?.artwork}
-                                placeholderSource={ImgAsset.logo}
-                            />
-                            <SleeveOverlay />
+                            <Sleeve />
                         </View>
                         {/* 唱片 */}
                         <View style={styles.disc}>
-                            <DiscShadow />
                             <Animated.View
                                 style={[
                                     StyleSheet.absoluteFill,
@@ -622,8 +558,13 @@ export default function VinylPlayer() {
                                     },
                                 ]}>
                                 <Disc />
+                                <FastImage
+                                    style={styles.cover}
+                                    source={musicItem?.artwork}
+                                    placeholderSource={ImgAsset.albumDefault}
+                                />
                             </Animated.View>
-                            <DiscHighlight />
+                            <Sheen />
                         </View>
                         {/* 拾音臂 */}
                         <Animated.View style={[styles.stageLayer, { transform: armTransform }]}>
@@ -670,7 +611,7 @@ const styles = StyleSheet.create({
         height: SLEEVE_SIZE,
         borderRadius: SLEEVE_R,
         overflow: "hidden",
-        backgroundColor: "#4a1626",
+    backgroundColor: "#4a1626",
         elevation: 10,
     },
     disc: {
@@ -679,6 +620,17 @@ const styles = StyleSheet.create({
         top: CY - R,
         width: DISC_D,
         height: DISC_D,
+        borderRadius: R,
+        backgroundColor: "#0d0d0d",
+        elevation: 16,
+    },
+    cover: {
+        position: "absolute",
+        left: (DISC_D * 107) / 260,
+        top: (DISC_D * 107) / 260,
+        width: (DISC_D * 46) / 260,
+        height: (DISC_D * 46) / 260,
+        borderRadius: (DISC_D * 23) / 260,
     },
     spectrum: {
         position: "absolute",
