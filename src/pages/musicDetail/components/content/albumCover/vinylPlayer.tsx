@@ -71,6 +71,24 @@ const paperScratches = Array.from({ length: 34 }, () => ({
     dy: (paperRnd() - 0.5) * 0.18,
     a: 0.04 + paperRnd() * 0.1,
 }));
+
+const stains = Array.from({ length: 9 }, () => ({
+    x: paperRnd(),
+    y: paperRnd(),
+    r: 0.08 + paperRnd() * 0.16,
+    dark: paperRnd() > 0.35,
+}));
+const fibers = Array.from({ length: 70 }, () => ({
+    x: paperRnd(),
+    y: paperRnd(),
+    len: 0.02 + paperRnd() * 0.06,
+    ang: paperRnd() * Math.PI,
+    a: 0.04 + paperRnd() * 0.07,
+}));
+const edgeChips = Array.from({ length: 70 }, () => {
+    const side = Math.floor(paperRnd() * 4);
+    return { side, pos: paperRnd(), w: 0.004 + paperRnd() * 0.014, d: 0.002 + paperRnd() * 0.006, a: 0.12 + paperRnd() * 0.22 };
+});
 // 封套图区域：占中间一段，上下左右都渐变进纸面
 const ART_TOP = SLEEVE_SIZE * 0.05;
 const ART_H = SLEEVE_SIZE * 0.88;
@@ -188,6 +206,46 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                             strokeWidth={0.7}
                         />
                     ))}
+                    {/* 旧纸：污渍、纤维、边缘磨损、折痕 */}
+                    {stains.map((d, i) => (
+                        <G key={`st${i}`}>
+                            {[1, 0.7, 0.42].map((k, j) => (
+                                <Circle
+                                    key={j}
+                                    cx={d.x * s}
+                                    cy={d.y * s}
+                                    r={d.r * s * k}
+                                    fill={d.dark ? "#1a060d" : "#c98a8a"}
+                                    fillOpacity={d.dark ? 0.05 : 0.04}
+                                />
+                            ))}
+                        </G>
+                    ))}
+                    {fibers.map((d, i) => (
+                        <Path
+                            key={`fb${i}`}
+                            d={`M${d.x * s} ${d.y * s} q${Math.cos(d.ang) * d.len * s * 0.5 + 2} ${Math.sin(d.ang) * d.len * s * 0.5 - 2} ${Math.cos(d.ang) * d.len * s} ${Math.sin(d.ang) * d.len * s}`}
+                            stroke="#ffd7df"
+                            strokeOpacity={d.a}
+                            strokeWidth={0.6}
+                            fill="none"
+                        />
+                    ))}
+                    {/* 横向和斜向折痕：一暗一亮 */}
+                    <Path d={`M0 ${s * 0.38} L${s} ${s * 0.365}`} stroke="#12040a" strokeOpacity={0.22} strokeWidth={1.1} />
+                    <Path d={`M0 ${s * 0.38 + 1.2} L${s} ${s * 0.365 + 1.2}`} stroke="#ffd7df" strokeOpacity={0.09} strokeWidth={1} />
+                    <Path d={`M${s * 0.16} 0 L${s * 0.06} ${s * 0.55}`} stroke="#12040a" strokeOpacity={0.14} strokeWidth={0.9} />
+                    <Path d={`M${s * 0.16 + 1.1} 0 L${s * 0.06 + 1.1} ${s * 0.55}`} stroke="#ffd7df" strokeOpacity={0.07} strokeWidth={0.8} />
+                    {/* 边缘磨掉的纸面：露出浅色纸芯 */}
+                    {edgeChips.map((d, i) => {
+                        const len = d.w * s;
+                        const dep = d.d * s;
+                        const x = d.side === 0 ? d.pos * s : d.side === 1 ? s - dep : d.side === 2 ? d.pos * s : 0;
+                        const y = d.side === 0 ? 0 : d.side === 1 ? d.pos * s : d.side === 2 ? s - dep : d.pos * s;
+                        const w = d.side === 0 || d.side === 2 ? len : dep;
+                        const h = d.side === 0 || d.side === 2 ? dep : len;
+                        return <Rect key={`ec${i}`} x={x} y={y} width={w} height={h} fill="#e8c4c4" fillOpacity={d.a} />;
+                    })}
                     {/* 圆形压痕 */}
                     <Rect x={0} y={0} width={s} height={s} fill="url(#sv-ring)" />
                     {/* 暗角和斜向柔光 */}
@@ -290,6 +348,58 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                     ))}
                 </>
             )}
+        </Svg>
+    );
+});
+
+// 画出来的阴影（不用 elevation，避免 Android 改变层叠顺序）
+const SleeveShadow = React.memo(function SleeveShadow() {
+    const s = SLEEVE_SIZE;
+    const pad = 26;
+    const size = s + pad * 2;
+    return (
+        <Svg
+            width={size}
+            height={size}
+            viewBox={`0 0 ${size} ${size}`}
+            style={{ position: "absolute", left: -pad + 5, top: SLEEVE_Y - pad + 11 }}
+            pointerEvents="none">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(i => (
+                <Rect
+                    key={i}
+                    x={pad - 14 + i * 1.8}
+                    y={pad - 14 + i * 1.8}
+                    width={s + 28 - i * 3.6}
+                    height={s + 28 - i * 3.6}
+                    rx={12 - i}
+                    fill="#000000"
+                    fillOpacity={0.07}
+                />
+            ))}
+        </Svg>
+    );
+});
+
+const DiscShadow = React.memo(function DiscShadow() {
+    const pad = R * 0.2;
+    const size = DISC_D + pad * 2;
+    const c = size / 2;
+    return (
+        <Svg
+            width={size}
+            height={size}
+            viewBox={`0 0 ${size} ${size}`}
+            style={{ position: "absolute", left: -pad, top: -pad }}
+            pointerEvents="none">
+            <Defs>
+                <RadialGradient id="ds-shadow" cx={c} cy={c} r={R * 1.06} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0.6" stopColor="#000000" stopOpacity={0.5} />
+                    <Stop offset="0.88" stopColor="#000000" stopOpacity={0.3} />
+                    <Stop offset="1" stopColor="#000000" stopOpacity={0} />
+                </RadialGradient>
+            </Defs>
+            <Circle cx={c + W * 0.016} cy={c + W * 0.03} r={R * 1.06} fill="url(#ds-shadow)" />
+            <Circle cx={c} cy={c + W * 0.006} r={R} fill="#050506" />
         </Svg>
     );
 });
@@ -664,6 +774,7 @@ export default function VinylPlayer() {
                 <View style={{ width: W * scale, height: TOTAL_H * scale }}>
                     <View style={[styles.design, { transform: [{ scale }] }]}>
                         {/* 纸套 */}
+                        <SleeveShadow />
                         <View style={styles.sleeve}>
                             <Sleeve layer="base" />
                             <FastImage
@@ -675,6 +786,7 @@ export default function VinylPlayer() {
                         </View>
                         {/* 唱片 */}
                         <View style={styles.disc}>
+                            <DiscShadow />
                             <Animated.View
                                 style={[
                                     StyleSheet.absoluteFill,
@@ -725,18 +837,16 @@ const styles = StyleSheet.create({
         height: TOTAL_H,
         transformOrigin: "top left",
     },
-    // Android 上 elevation 会改变绘制顺序，所以拾音臂和轴承要有比唱片更高的 elevation + zIndex，否则会被唱片盖住
+    // 这里所有层都不用 elevation，阴影是画出来的，层叠顺序只由代码顺序和 zIndex 决定
     bearingLayer: {
         position: "absolute",
         left: 0,
         top: 0,
         width: W,
         height: STAGE_H,
-        elevation: 32,
         zIndex: 32,
     },
     stageLayer: {
-        elevation: 30,
         zIndex: 30,
         position: "absolute",
         left: 0,
@@ -753,7 +863,6 @@ const styles = StyleSheet.create({
         borderRadius: SLEEVE_R,
         overflow: "hidden",
     backgroundColor: "#4a1626",
-        elevation: 10,
         zIndex: 1,
     },
     sleeveArt: {
@@ -769,9 +878,6 @@ const styles = StyleSheet.create({
         top: CY - R,
         width: DISC_D,
         height: DISC_D,
-        borderRadius: R,
-        backgroundColor: "#0d0d0d",
-        elevation: 16,
         zIndex: 2,
     },
     spectrum: {
