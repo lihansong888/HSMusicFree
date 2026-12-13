@@ -188,9 +188,9 @@ function Spectrum(props: { playing: boolean }) {
                     );
                     h = BAR_MIN + v * env * (BAR_MAX - BAR_MIN);
                 }
-                // 底部倒影：高度约为竖线的 45%，越往下越淡
-                const r = Math.min(h * 0.45, REFLECT_H);
-                const near = Math.min(r, 5);
+                // 底部倒影做成模糊的柔光：比竖线更宽、更淡，越往下越淡
+                const r = Math.min(h * 0.5, REFLECT_H);
+                const near = Math.min(r, 6);
                 return (
                     <React.Fragment key={i}>
                         <Rect
@@ -202,21 +202,21 @@ function Spectrum(props: { playing: boolean }) {
                             fill={color}
                         />
                         <Rect
-                            x={i * BAR_STEP + 1}
+                            x={i * BAR_STEP - 0.5}
                             y={SPECTRUM_BASE + 1}
-                            width={1}
+                            width={4}
                             height={near}
                             fill={color}
-                            opacity={0.3}
+                            opacity={0.16}
                         />
                         {r > near ? (
                             <Rect
-                                x={i * BAR_STEP + 1}
+                                x={i * BAR_STEP - 0.5}
                                 y={SPECTRUM_BASE + 1 + near}
-                                width={1}
+                                width={4}
                                 height={r - near}
                                 fill={color}
-                                opacity={0.1}
+                                opacity={0.06}
                             />
                         ) : null}
                     </React.Fragment>
