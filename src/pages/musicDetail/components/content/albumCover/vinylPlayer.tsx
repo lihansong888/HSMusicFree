@@ -72,7 +72,8 @@ const paperScratches = Array.from({ length: 26 }, () => ({
     a: 0.04 + paperRnd() * 0.08,
 }));
 
-const Sleeve = React.memo(function Sleeve() {
+const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
+    const { layer } = props;
     const s = SLEEVE_SIZE;
     const font = { fill: "#f4dfe4" } as const;
     return (
@@ -89,11 +90,11 @@ const Sleeve = React.memo(function Sleeve() {
                     <Stop offset="1" stopColor="#7a2a9a" stopOpacity={0} />
                 </RadialGradient>
                 <LinearGradient id="sv-top" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.55} />
+                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.7} />
                     <Stop offset="1" stopColor="#1c0710" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-bottom" x1="0" y1="1" x2="0" y2="0">
-                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.7} />
+                    <Stop offset="0" stopColor="#1c0710" stopOpacity={0.85} />
                     <Stop offset="1" stopColor="#1c0710" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-sheen" x1="0" y1="0" x2="0.9" y2="1">
@@ -106,10 +107,18 @@ const Sleeve = React.memo(function Sleeve() {
                     <Stop offset="1" stopColor="#ffc8d2" stopOpacity={0} />
                 </LinearGradient>
             </Defs>
-            <Rect x={0} y={0} width={s} height={s} fill="url(#sv-paper)" />
-            <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
-            <Rect x={0} y={0} width={s} height={s * 0.3} fill="url(#sv-top)" />
-            <Rect x={0} y={s * 0.62} width={s} height={s * 0.38} fill="url(#sv-bottom)" />
+            {layer === "base" ? (
+                <>
+                    <Rect x={0} y={0} width={s} height={s} fill="url(#sv-paper)" />
+                    <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
+                </>
+            ) : (
+                <>
+                    {/* 封面图染上纸面的酒红色，上下压暗让字母清楚 */}
+                    <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.32} />
+                    <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
+                    <Rect x={0} y={0} width={s} height={s * 0.34} fill="url(#sv-top)" />
+                    <Rect x={0} y={s * 0.58} width={s} height={s * 0.42} fill="url(#sv-bottom)" />
             {/* 旧纸的颗粒和划痕 */}
             {paperSpecks.map((d, i) => (
                 <Circle
@@ -164,6 +173,12 @@ const Sleeve = React.memo(function Sleeve() {
                 strokeOpacity={0.35}
                 strokeWidth={1.2}
             />
+                </>
+            )}
+            {layer === "top" ? (
+                <>
+                </>
+            ) : null}
         </Svg>
     );
 });
@@ -539,7 +554,13 @@ export default function VinylPlayer() {
                     <View style={[styles.design, { transform: [{ scale }] }]}>
                         {/* 纸套 */}
                         <View style={styles.sleeve}>
-                            <Sleeve />
+                            <Sleeve layer="base" />
+                            <FastImage
+                                style={StyleSheet.absoluteFill}
+                                source={musicItem?.artwork}
+                                placeholderSource={ImgAsset.albumDefault}
+                            />
+                            <Sleeve layer="top" />
                         </View>
                         {/* 唱片 */}
                         <View style={styles.disc}>
@@ -558,11 +579,6 @@ export default function VinylPlayer() {
                                     },
                                 ]}>
                                 <Disc />
-                                <FastImage
-                                    style={styles.cover}
-                                    source={musicItem?.artwork}
-                                    placeholderSource={ImgAsset.albumDefault}
-                                />
                             </Animated.View>
                             <Sheen />
                         </View>
@@ -623,14 +639,6 @@ const styles = StyleSheet.create({
         borderRadius: R,
         backgroundColor: "#0d0d0d",
         elevation: 16,
-    },
-    cover: {
-        position: "absolute",
-        left: (DISC_D * 107) / 260,
-        top: (DISC_D * 107) / 260,
-        width: (DISC_D * 46) / 260,
-        height: (DISC_D * 46) / 260,
-        borderRadius: (DISC_D * 23) / 260,
     },
     spectrum: {
         position: "absolute",
