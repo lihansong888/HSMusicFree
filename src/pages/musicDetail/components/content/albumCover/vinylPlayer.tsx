@@ -72,10 +72,10 @@ const paperScratches = Array.from({ length: 34 }, () => ({
     a: 0.04 + paperRnd() * 0.1,
 }));
 // 封套图区域：占中间一段，上下左右都渐变进纸面
-const ART_TOP = SLEEVE_SIZE * 0.17;
-const ART_H = SLEEVE_SIZE * 0.6;
-const ART_LEFT = SLEEVE_SIZE * 0.05;
-const ART_W = SLEEVE_SIZE * 0.9;
+const ART_TOP = SLEEVE_SIZE * 0.05;
+const ART_H = SLEEVE_SIZE * 0.88;
+const ART_LEFT = 0;
+const ART_W = SLEEVE_SIZE;
 
 const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
     const { layer } = props;
@@ -162,13 +162,12 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
             ) : (
                 <>
                     {/* 图片四边虚化：渐变进纸面 */}
-                    <Rect x={ART_LEFT - 1} y={ART_TOP - 1} width={ART_W + 2} height={ART_H * 0.42} fill="url(#sv-fade-top)" />
-                    <Rect x={ART_LEFT - 1} y={ART_TOP + ART_H * 0.58} width={ART_W + 2} height={ART_H * 0.42 + 1} fill="url(#sv-fade-bottom)" />
-                    <Rect x={ART_LEFT - 1} y={ART_TOP - 1} width={ART_W * 0.32} height={ART_H + 2} fill="url(#sv-fade-left)" />
-                    <Rect x={ART_LEFT + ART_W * 0.68} y={ART_TOP - 1} width={ART_W * 0.32 + 1} height={ART_H + 2} fill="url(#sv-fade-right)" />
+                    <Rect x={ART_LEFT - 1} y={ART_TOP - 1} width={ART_W + 2} height={ART_H * 0.26} fill="url(#sv-fade-top)" />
+                    <Rect x={ART_LEFT - 1} y={ART_TOP + ART_H * 0.7} width={ART_W + 2} height={ART_H * 0.3 + 1} fill="url(#sv-fade-bottom)" />
+                    <Rect x={ART_LEFT - 1} y={ART_TOP - 1} width={ART_W * 0.1} height={ART_H + 2} fill="url(#sv-fade-left)" />
+                    <Rect x={ART_LEFT + ART_W * 0.9} y={ART_TOP - 1} width={ART_W * 0.1 + 1} height={ART_H + 2} fill="url(#sv-fade-right)" />
                     {/* 图片染上纸面的酒红和紫色 */}
-                    <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.22} />
-                    <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
+                    <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.08} />
                     {/* 纸的颗粒、划痕 */}
                     {paperSpecks.map((d, i) => (
                         <Circle
@@ -258,6 +257,9 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                         strokeWidth={0.8}
                         strokeDasharray="9 7 3 11 14 5"
                     />
+                    {/* 纸板厚度：右、下两侧一条亮边和一条暗边 */}
+                    <Path d={`M${s - 1} ${SLEEVE_R} L${s - 1} ${s - SLEEVE_R}`} stroke="#ffd7df" strokeOpacity={0.18} strokeWidth={1.4} />
+                    <Path d={`M${SLEEVE_R} ${s - 1} L${s - SLEEVE_R} ${s - 1}`} stroke="#000000" strokeOpacity={0.4} strokeWidth={1.6} />
                     {/* 磨白的四角 */}
                     {[
                         [0, 0],
