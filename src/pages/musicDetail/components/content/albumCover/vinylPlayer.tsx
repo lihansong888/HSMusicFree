@@ -19,7 +19,9 @@ import { MusicState, useCurrentMusic, useMusicState } from "@/core/trackPlayer";
 const DESIGN_W = 390;
 const STAGE_H = 330;
 const SPECTRUM_GAP = 14;
-const SPECTRUM_H = 40;
+const SPECTRUM_BASE = 36; // 竖线底边所在的水平线
+const REFLECT_H = 14;
+const SPECTRUM_H = SPECTRUM_BASE + REFLECT_H;
 const TOTAL_H = STAGE_H + SPECTRUM_GAP + SPECTRUM_H;
 
 const DISC_SIZE = 260;
@@ -33,7 +35,7 @@ const BAR_COUNT = 104;
 const BAR_STEP = 3;
 const SPECTRUM_W = BAR_COUNT * BAR_STEP;
 const BAR_MIN = 3;
-const BAR_MAX = 34;
+const BAR_MAX = SPECTRUM_BASE - 2;
 
 // 每根竖线一个颜色，从左到右由橙渐变到紫、粉
 const barColors = Array.from({ length: BAR_COUNT }, (_, i) => {
@@ -186,18 +188,48 @@ function Spectrum(props: { playing: boolean }) {
                     );
                     h = BAR_MIN + v * env * (BAR_MAX - BAR_MIN);
                 }
+                // 底部倒影：高度约为竖线的 45%，越往下越淡
+                const r = Math.min(h * 0.45, REFLECT_H);
+                const near = Math.min(r, 5);
                 return (
-                    <Rect
-                        key={i}
-                        x={i * BAR_STEP + 1}
-                        y={SPECTRUM_H - h}
-                        width={1}
-                        height={h}
-                        rx={0.5}
-                        fill={color}
-                    />
+                    <React.Fragment key={i}>
+                        <Rect
+                            x={i * BAR_STEP + 1}
+                            y={SPECTRUM_BASE - h}
+                            width={1}
+                            height={h}
+                            rx={0.5}
+                            fill={color}
+                        />
+                        <Rect
+                            x={i * BAR_STEP + 1}
+                            y={SPECTRUM_BASE + 1}
+                            width={1}
+                            height={near}
+                            fill={color}
+                            opacity={0.3}
+                        />
+                        {r > near ? (
+                            <Rect
+                                x={i * BAR_STEP + 1}
+                                y={SPECTRUM_BASE + 1 + near}
+                                width={1}
+                                height={r - near}
+                                fill={color}
+                                opacity={0.1}
+                            />
+                        ) : null}
+                    </React.Fragment>
                 );
             })}
+            <Rect
+                x={0}
+                y={SPECTRUM_BASE}
+                width={SPECTRUM_W}
+                height={1}
+                fill="#ffffff"
+                opacity={0.14}
+            />
         </Svg>
     );
 }
