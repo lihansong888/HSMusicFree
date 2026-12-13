@@ -676,7 +676,9 @@ export default function VinylPlayer() {
                         <Animated.View style={[styles.stageLayer, { transform: armTransform }]}>
                             <Tonearm />
                         </Animated.View>
-                        <Bearing />
+                        <View style={styles.bearingLayer} pointerEvents="none">
+                            <Bearing />
+                        </View>
                         <View style={styles.spectrum}>
                             <Spectrum playing={playing} />
                         </View>
@@ -702,7 +704,19 @@ const styles = StyleSheet.create({
         height: TOTAL_H,
         transformOrigin: "top left",
     },
+    // Android 上 elevation 会改变绘制顺序，所以拾音臂和轴承要有比唱片更高的 elevation + zIndex，否则会被唱片盖住
+    bearingLayer: {
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: W,
+        height: STAGE_H,
+        elevation: 32,
+        zIndex: 32,
+    },
     stageLayer: {
+        elevation: 30,
+        zIndex: 30,
         position: "absolute",
         left: 0,
         top: 0,
@@ -719,6 +733,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     backgroundColor: "#4a1626",
         elevation: 10,
+        zIndex: 1,
     },
     sleeveArt: {
         position: "absolute",
@@ -736,6 +751,7 @@ const styles = StyleSheet.create({
         borderRadius: R,
         backgroundColor: "#0d0d0d",
         elevation: 16,
+        zIndex: 2,
     },
     spectrum: {
         position: "absolute",
