@@ -72,8 +72,10 @@ const paperScratches = Array.from({ length: 34 }, () => ({
     a: 0.04 + paperRnd() * 0.1,
 }));
 // 封套图区域：占中间一段，上下左右都渐变进纸面
-const ART_TOP = SLEEVE_SIZE * 0.1;
-const ART_H = SLEEVE_SIZE * 0.72;
+const ART_TOP = SLEEVE_SIZE * 0.17;
+const ART_H = SLEEVE_SIZE * 0.6;
+const ART_LEFT = SLEEVE_SIZE * 0.05;
+const ART_W = SLEEVE_SIZE * 0.9;
 
 const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
     const { layer } = props;
@@ -97,16 +99,30 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                 {/* 图片四周融进纸面：用与纸面同色的渐变盖住图片边缘 */}
                 <LinearGradient id="sv-fade-top" x1="0" y1="0" x2="0" y2="1">
                     <Stop offset="0" stopColor="#5c2134" stopOpacity={1} />
-                    <Stop offset="0.45" stopColor="#5c2134" stopOpacity={0.85} />
+                    <Stop offset="0.3" stopColor="#5c2134" stopOpacity={0.88} />
+                    <Stop offset="0.6" stopColor="#5c2134" stopOpacity={0.5} />
+                    <Stop offset="0.85" stopColor="#5c2134" stopOpacity={0.16} />
                     <Stop offset="1" stopColor="#5c2134" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-fade-bottom" x1="0" y1="1" x2="0" y2="0">
                     <Stop offset="0" stopColor="#35101b" stopOpacity={1} />
-                    <Stop offset="0.5" stopColor="#35101b" stopOpacity={0.85} />
+                    <Stop offset="0.3" stopColor="#35101b" stopOpacity={0.88} />
+                    <Stop offset="0.6" stopColor="#35101b" stopOpacity={0.5} />
+                    <Stop offset="0.85" stopColor="#35101b" stopOpacity={0.16} />
                     <Stop offset="1" stopColor="#35101b" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-fade-left" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor="#4a1626" stopOpacity={0.95} />
+                    <Stop offset="0" stopColor="#4f1829" stopOpacity={1} />
+                    <Stop offset="0.3" stopColor="#4f1829" stopOpacity={0.88} />
+                    <Stop offset="0.6" stopColor="#4f1829" stopOpacity={0.5} />
+                    <Stop offset="0.85" stopColor="#4f1829" stopOpacity={0.16} />
+                    <Stop offset="1" stopColor="#4f1829" stopOpacity={0} />
+                </LinearGradient>
+                <LinearGradient id="sv-fade-right" x1="1" y1="0" x2="0" y2="0">
+                    <Stop offset="0" stopColor="#4a1626" stopOpacity={1} />
+                    <Stop offset="0.3" stopColor="#4a1626" stopOpacity={0.88} />
+                    <Stop offset="0.6" stopColor="#4a1626" stopOpacity={0.5} />
+                    <Stop offset="0.85" stopColor="#4a1626" stopOpacity={0.16} />
                     <Stop offset="1" stopColor="#4a1626" stopOpacity={0} />
                 </LinearGradient>
                 <LinearGradient id="sv-sheen" x1="0" y1="0" x2="0.9" y2="1">
@@ -145,10 +161,11 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                 </>
             ) : (
                 <>
-                    {/* 图片的上、下、左边缘渐变进纸面 */}
-                    <Rect x={0} y={ART_TOP - 1} width={s} height={ART_H * 0.42} fill="url(#sv-fade-top)" />
-                    <Rect x={0} y={ART_TOP + ART_H * 0.5} width={s} height={ART_H * 0.5 + 1} fill="url(#sv-fade-bottom)" />
-                    <Rect x={0} y={ART_TOP} width={s * 0.14} height={ART_H} fill="url(#sv-fade-left)" />
+                    {/* 图片四边虚化：渐变进纸面 */}
+                    <Rect x={ART_LEFT - 1} y={ART_TOP - 1} width={ART_W + 2} height={ART_H * 0.42} fill="url(#sv-fade-top)" />
+                    <Rect x={ART_LEFT - 1} y={ART_TOP + ART_H * 0.58} width={ART_W + 2} height={ART_H * 0.42 + 1} fill="url(#sv-fade-bottom)" />
+                    <Rect x={ART_LEFT - 1} y={ART_TOP - 1} width={ART_W * 0.32} height={ART_H + 2} fill="url(#sv-fade-left)" />
+                    <Rect x={ART_LEFT + ART_W * 0.68} y={ART_TOP - 1} width={ART_W * 0.32 + 1} height={ART_H + 2} fill="url(#sv-fade-right)" />
                     {/* 图片染上纸面的酒红和紫色 */}
                     <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.22} />
                     <Rect x={0} y={0} width={s} height={s} fill="url(#sv-glow)" />
@@ -705,9 +722,9 @@ const styles = StyleSheet.create({
     },
     sleeveArt: {
         position: "absolute",
-        left: 0,
+        left: ART_LEFT,
         top: ART_TOP,
-        width: SLEEVE_SIZE,
+        width: ART_W,
         height: ART_H,
     },
     disc: {
