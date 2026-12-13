@@ -257,6 +257,25 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
                         strokeWidth={0.8}
                         strokeDasharray="9 7 3 11 14 5"
                     />
+                    {/* 顶部手指缺口（取唱片用） */}
+                    <Path
+                        d={`M${s * 0.43} 0 L${s * 0.45} ${s * 0.042} L${s * 0.62} ${s * 0.042} L${s * 0.64} 0 Z`}
+                        fill="#1c0710"
+                        fillOpacity={0.88}
+                    />
+                    <Path
+                        d={`M${s * 0.43} 0 L${s * 0.45} ${s * 0.042} L${s * 0.62} ${s * 0.042} L${s * 0.64} 0`}
+                        fill="none"
+                        stroke="#ffd7df"
+                        strokeOpacity={0.3}
+                        strokeWidth={1.2}
+                    />
+                    <Path
+                        d={`M${s * 0.45} ${s * 0.042 + 1.6} L${s * 0.62} ${s * 0.042 + 1.6}`}
+                        stroke="#000000"
+                        strokeOpacity={0.35}
+                        strokeWidth={1.4}
+                    />
                     {/* 纸板厚度：右、下两侧一条亮边和一条暗边 */}
                     <Path d={`M${s - 1} ${SLEEVE_R} L${s - 1} ${s - SLEEVE_R}`} stroke="#ffd7df" strokeOpacity={0.18} strokeWidth={1.4} />
                     <Path d={`M${SLEEVE_R} ${s - 1} L${s - SLEEVE_R} ${s - 1}`} stroke="#000000" strokeOpacity={0.4} strokeWidth={1.6} />
