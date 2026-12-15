@@ -43,6 +43,9 @@ const TX = CX + Math.cos(TIP_ANGLE) * R * 0.68;
 const TY = CY + Math.sin(TIP_ANGLE) * R * 0.68;
 const U = W / 520;
 
+// 左右各留的边距（设计稿单位），避免纸套和拾音臂贴屏幕边
+const PAD_X = 16;
+
 const SPIN_TURNS_PER_SEC = 0.1; // 10 秒一圈
 const RAMP_MS = 1200; // 起转/停转的惯性时间
 
@@ -753,7 +756,7 @@ export default function VinylPlayer() {
         setBox({ w: width, h: height });
     };
 
-    const scale = box.w && box.h ? Math.min(box.w / W, box.h / TOTAL_H, 1.3) : 0;
+    const scale = box.w && box.h ? Math.min(box.w / (W + PAD_X * 2), box.h / TOTAL_H, 1.3) : 0;
 
     const armTransform = [
         { translateX: PX - W / 2 },
@@ -771,8 +774,8 @@ export default function VinylPlayer() {
     return (
         <View style={styles.container} onLayout={onLayout}>
             {scale > 0 ? (
-                <View style={{ width: W * scale, height: TOTAL_H * scale }}>
-                    <View style={[styles.design, { transform: [{ scale }] }]}>
+                <View style={{ width: (W + PAD_X * 2) * scale, height: TOTAL_H * scale }}>
+                    <View style={[styles.design, { left: PAD_X * scale, transform: [{ scale }] }]}>
                         {/* 纸套 */}
                         <SleeveShadow />
                         <View style={styles.sleeve}>
