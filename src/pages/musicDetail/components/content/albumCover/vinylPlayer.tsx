@@ -701,12 +701,33 @@ export default function VinylPlayer() {
 
     const [box, setBox] = useState({ w: 0, h: 0 });
     const turns = useRef(new Animated.Value(0)).current;
-    const armT = useRef(new Animated.Value(playing ? 1 : 0)).current;
+    const armT = useRef(new Animated.Value(0)).current;
     const turnsBase = useRef(0);
+
+    // 入场动画：进入播放页时，唱片从纸套里滑出到当前位置，然后唱臂落下、唱片开始转
+    const slideT = useRef(new Animated.Value(0)).current;
+    const [introDone, setIntroDone] = useState(false);
+    const introStarted = useRef(false);
+    const spinOn = playing && introDone;
+    const hasBox = box.w > 0 && box.h > 0;
+
+    useEffect(() => {
+        if (!hasBox || introStarted.current) {
+            return;
+        }
+        introStarted.current = true;
+        Animated.timing(slideT, {
+            toValue: 1,
+            duration: 900,
+            delay: 350,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start(() => setIntroDone(true));
+    }, [hasBox, slideT]);
 
     // 唱片：起转有惯性，之后匀速；停转时再滑行一小段
     useEffect(() => {
-        if (!playing) {
+        if (!spinOn) {
             return;
         }
         turns.stopAnimation(from => {
@@ -739,17 +760,20 @@ export default function VinylPlayer() {
                 }).start();
             });
         };
-    }, [playing, turns]);
+    }, [spinOn, turns]);
 
     // 唱臂：播放落下，暂停抬起外摆
     useEffect(() => {
+        if (!introDone) {
+            return;
+        }
         Animated.timing(armT, {
             toValue: playing ? 1 : 0,
             duration: 900,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
         }).start();
-    }, [playing, armT]);
+    }, [playing, introDone, armT]);
 
     const onLayout = (e: LayoutChangeEvent) => {
         const { width, height } = e.nativeEvent.layout;
@@ -788,7 +812,20 @@ export default function VinylPlayer() {
                             <Sleeve layer="top" />
                         </View>
                         {/* 唱片 */}
-                        <View style={styles.disc}>
+                        <Animated.View
+                            style={[
+                                styles.disc,
+                                {
+                                    transform: [
+                                        {
+                                            translateX: slideT.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [SLEEVE_SIZE / 2 - CX, 0],
+                                            }),
+                                        },
+                                    ],
+                                },
+                            ]}>
                             <DiscShadow />
                             <Animated.View
                                 style={[
@@ -807,7 +844,29 @@ export default function VinylPlayer() {
                                 <Disc />
                             </Animated.View>
                             <Sheen />
-                        </View>
+                        </Animated.View>
+                        {/* 入场时盖在唱片上的纸套前片：唱片在套内，滑出后这一层淡去 */}
+                        {!introDone ? (
+                            <Animated.View
+                                pointerEvents="none"
+                                style={[
+                                    styles.sleeveFront,
+                                    {
+                                        opacity: slideT.interpolate({
+                                            inputRange: [0, 0.8, 1],
+                                            outputRange: [1, 1, 0],
+                                        }),
+                                    },
+                                ]}>
+                                <Sleeve layer="base" />
+                                <FastImage
+                                    style={styles.sleeveArt}
+                                    source={musicItem?.artwork}
+                                    placeholderSource={ImgAsset.albumDefault}
+                                />
+                                <Sleeve layer="top" />
+                            </Animated.View>
+                        ) : null}
                         {/* 拾音臂 */}
                         <Animated.View style={[styles.stageLayer, { transform: armTransform }]}>
                             <Tonearm />
@@ -874,6 +933,16 @@ const styles = StyleSheet.create({
         top: ART_TOP,
         width: ART_W,
         height: ART_H,
+    },
+    sleeveFront: {
+        position: "absolute",
+        left: 0,
+        top: SLEEVE_Y,
+        width: SLEEVE_SIZE,
+        height: SLEEVE_SIZE,
+        borderRadius: SLEEVE_R,
+        overflow: "hidden",
+        zIndex: 3,
     },
     disc: {
         position: "absolute",
