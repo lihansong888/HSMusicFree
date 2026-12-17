@@ -705,18 +705,27 @@ export default function VinylPlayer() {
     const turnsBase = useRef(0);
 
     // 入场动画：进入播放页时，唱片从纸套里滑出到当前位置，然后唱臂落下、唱片开始转
-    // 纸套上的大量纸纹细节等页面切换动画结束后再画，避免进入播放页时卡顿
+    // 分两步绘制，避免进入播放页的切换动画期间卡顿：
+    // 1. 页面切换动画结束后才画唱片、唱臂等主体  2. 再过一小会儿才画纸套上的纸纹细节
+    const [ready, setReady] = useState(false);
     const [detail, setDetail] = useState(false);
     useEffect(() => {
-        const h = InteractionManager.runAfterInteractions(() => setDetail(true));
+        const h = InteractionManager.runAfterInteractions(() => setReady(true));
         return () => h.cancel();
     }, []);
+    useEffect(() => {
+        if (!ready) {
+            return;
+        }
+        const timer = setTimeout(() => setDetail(true), 700);
+        return () => clearTimeout(timer);
+    }, [ready]);
 
     const slideT = useRef(new Animated.Value(0)).current;
     const [introDone, setIntroDone] = useState(false);
     const introStarted = useRef(false);
     const spinOn = playing && introDone;
-    const hasBox = box.w > 0 && box.h > 0;
+    const hasBox = ready && box.w > 0 && box.h > 0;
 
     useEffect(() => {
         if (!hasBox || introStarted.current) {
@@ -804,7 +813,7 @@ export default function VinylPlayer() {
 
     return (
         <View style={styles.container} onLayout={onLayout}>
-            {scale > 0 ? (
+            {ready && scale > 0 ? (
                 <View style={{ width: (W + PAD_X * 2) * scale, height: TOTAL_H * scale }}>
                     <View style={[styles.design, { left: PAD_X * scale, transform: [{ scale }] }]}>
                         {/* 纸套 */}
