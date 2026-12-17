@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, InteractionManager, LayoutChangeEvent, StyleSheet, View } from "react-native";
+import { Animated, Easing, LayoutChangeEvent, StyleSheet, View } from "react-native";
 import Svg, {
     Circle,
     Defs,
@@ -98,8 +98,8 @@ const ART_H = SLEEVE_SIZE * 0.88;
 const ART_LEFT = 0;
 const ART_W = SLEEVE_SIZE;
 
-const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top"; detail: boolean }) {
-    const { layer, detail } = props;
+const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top" }) {
+    const { layer } = props;
     const s = SLEEVE_SIZE;
     const ringCx = CX;
     const ringCy = CY - SLEEVE_Y;
@@ -190,7 +190,7 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top"; detail
                     {/* 图片染上纸面的酒红和紫色 */}
                     <Rect x={0} y={0} width={s} height={s} fill="#4a1626" fillOpacity={0.08} />
                     {/* 纸的颗粒、划痕 */}
-                    {(detail ? paperSpecks : []).map((d, i) => (
+                    {paperSpecks.map((d, i) => (
                         <Circle
                             key={`sp${i}`}
                             cx={d.x * s}
@@ -200,7 +200,7 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top"; detail
                             fillOpacity={d.a}
                         />
                     ))}
-                    {(detail ? paperScratches : []).map((d, i) => (
+                    {paperScratches.map((d, i) => (
                         <Path
                             key={`sc${i}`}
                             d={`M${d.x * s} ${d.y * s} L${(d.x + d.dx) * s} ${(d.y + d.dy) * s}`}
@@ -210,7 +210,7 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top"; detail
                         />
                     ))}
                     {/* 旧纸：污渍、纤维、边缘磨损、折痕 */}
-                    {(detail ? stains : []).map((d, i) => (
+                    {stains.map((d, i) => (
                         <G key={`st${i}`}>
                             {[1, 0.7, 0.42].map((k, j) => (
                                 <Circle
@@ -224,7 +224,7 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top"; detail
                             ))}
                         </G>
                     ))}
-                    {(detail ? fibers : []).map((d, i) => (
+                    {fibers.map((d, i) => (
                         <Path
                             key={`fb${i}`}
                             d={`M${d.x * s} ${d.y * s} q${Math.cos(d.ang) * d.len * s * 0.5 + 2} ${Math.sin(d.ang) * d.len * s * 0.5 - 2} ${Math.cos(d.ang) * d.len * s} ${Math.sin(d.ang) * d.len * s}`}
@@ -240,7 +240,7 @@ const Sleeve = React.memo(function Sleeve(props: { layer: "base" | "top"; detail
                     <Path d={`M${s * 0.16} 0 L${s * 0.06} ${s * 0.55}`} stroke="#12040a" strokeOpacity={0.14} strokeWidth={0.9} />
                     <Path d={`M${s * 0.16 + 1.1} 0 L${s * 0.06 + 1.1} ${s * 0.55}`} stroke="#ffd7df" strokeOpacity={0.07} strokeWidth={0.8} />
                     {/* 边缘磨掉的纸面：露出浅色纸芯 */}
-                    {(detail ? edgeChips : []).map((d, i) => {
+                    {edgeChips.map((d, i) => {
                         const len = d.w * s;
                         const dep = d.d * s;
                         const x = d.side === 0 ? d.pos * s : d.side === 1 ? s - dep : d.side === 2 ? d.pos * s : 0;
@@ -701,49 +701,12 @@ export default function VinylPlayer() {
 
     const [box, setBox] = useState({ w: 0, h: 0 });
     const turns = useRef(new Animated.Value(0)).current;
-    const armT = useRef(new Animated.Value(0)).current;
+    const armT = useRef(new Animated.Value(playing ? 1 : 0)).current;
     const turnsBase = useRef(0);
-
-    // 入场动画：进入播放页时，唱片从纸套里滑出到当前位置，然后唱臂落下、唱片开始转
-    // 分两步绘制，避免进入播放页的切换动画期间卡顿：
-    // 1. 页面切换动画结束后才画唱片、唱臂等主体  2. 再过一小会儿才画纸套上的纸纹细节
-    const [ready, setReady] = useState(false);
-    const [detail, setDetail] = useState(false);
-    useEffect(() => {
-        const h = InteractionManager.runAfterInteractions(() => setReady(true));
-        return () => h.cancel();
-    }, []);
-    useEffect(() => {
-        if (!ready) {
-            return;
-        }
-        const timer = setTimeout(() => setDetail(true), 700);
-        return () => clearTimeout(timer);
-    }, [ready]);
-
-    const slideT = useRef(new Animated.Value(0)).current;
-    const [introDone, setIntroDone] = useState(false);
-    const introStarted = useRef(false);
-    const spinOn = playing && introDone;
-    const hasBox = ready && box.w > 0 && box.h > 0;
-
-    useEffect(() => {
-        if (!hasBox || introStarted.current) {
-            return;
-        }
-        introStarted.current = true;
-        Animated.timing(slideT, {
-            toValue: 1,
-            duration: 900,
-            delay: 350,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-        }).start(() => setIntroDone(true));
-    }, [hasBox, slideT]);
 
     // 唱片：起转有惯性，之后匀速；停转时再滑行一小段
     useEffect(() => {
-        if (!spinOn) {
+        if (!playing) {
             return;
         }
         turns.stopAnimation(from => {
@@ -776,20 +739,17 @@ export default function VinylPlayer() {
                 }).start();
             });
         };
-    }, [spinOn, turns]);
+    }, [playing, turns]);
 
     // 唱臂：播放落下，暂停抬起外摆
     useEffect(() => {
-        if (!introDone) {
-            return;
-        }
         Animated.timing(armT, {
             toValue: playing ? 1 : 0,
             duration: 900,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
         }).start();
-    }, [playing, introDone, armT]);
+    }, [playing, armT]);
 
     const onLayout = (e: LayoutChangeEvent) => {
         const { width, height } = e.nativeEvent.layout;
@@ -813,35 +773,22 @@ export default function VinylPlayer() {
 
     return (
         <View style={styles.container} onLayout={onLayout}>
-            {ready && scale > 0 ? (
+            {scale > 0 ? (
                 <View style={{ width: (W + PAD_X * 2) * scale, height: TOTAL_H * scale }}>
                     <View style={[styles.design, { left: PAD_X * scale, transform: [{ scale }] }]}>
                         {/* 纸套 */}
                         <SleeveShadow />
                         <View style={styles.sleeve}>
-                            <Sleeve layer="base" detail={detail} />
+                            <Sleeve layer="base" />
                             <FastImage
                                 style={styles.sleeveArt}
                                 source={musicItem?.artwork}
                                 placeholderSource={ImgAsset.albumDefault}
                             />
-                            <Sleeve layer="top" detail={detail} />
+                            <Sleeve layer="top" />
                         </View>
                         {/* 唱片 */}
-                        <Animated.View
-                            style={[
-                                styles.disc,
-                                {
-                                    transform: [
-                                        {
-                                            translateX: slideT.interpolate({
-                                                inputRange: [0, 1],
-                                                outputRange: [SLEEVE_SIZE / 2 - CX, 0],
-                                            }),
-                                        },
-                                    ],
-                                },
-                            ]}>
+                        <View style={styles.disc}>
                             <DiscShadow />
                             <Animated.View
                                 style={[
@@ -860,29 +807,7 @@ export default function VinylPlayer() {
                                 <Disc />
                             </Animated.View>
                             <Sheen />
-                        </Animated.View>
-                        {/* 入场时盖在唱片上的纸套前片：唱片在套内，滑出后这一层淡去 */}
-                        {!introDone ? (
-                            <Animated.View
-                                pointerEvents="none"
-                                style={[
-                                    styles.sleeveFront,
-                                    {
-                                        opacity: slideT.interpolate({
-                                            inputRange: [0, 0.8, 1],
-                                            outputRange: [1, 1, 0],
-                                        }),
-                                    },
-                                ]}>
-                                <Sleeve layer="base" detail={detail} />
-                                <FastImage
-                                    style={styles.sleeveArt}
-                                    source={musicItem?.artwork}
-                                    placeholderSource={ImgAsset.albumDefault}
-                                />
-                                <Sleeve layer="top" detail={detail} />
-                            </Animated.View>
-                        ) : null}
+                        </View>
                         {/* 拾音臂 */}
                         <Animated.View style={[styles.stageLayer, { transform: armTransform }]}>
                             <Tonearm />
@@ -949,16 +874,6 @@ const styles = StyleSheet.create({
         top: ART_TOP,
         width: ART_W,
         height: ART_H,
-    },
-    sleeveFront: {
-        position: "absolute",
-        left: 0,
-        top: SLEEVE_Y,
-        width: SLEEVE_SIZE,
-        height: SLEEVE_SIZE,
-        borderRadius: SLEEVE_R,
-        overflow: "hidden",
-        zIndex: 3,
     },
     disc: {
         position: "absolute",
