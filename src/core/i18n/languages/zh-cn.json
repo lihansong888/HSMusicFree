@@ -360,6 +360,7 @@
     "panel.addToMusicSheet.newMusicSheet": "新建歌单",
     "panel.addToMusicSheet.count": "{count}首",
     "panel.addToMusicSheet.toast.success": "已添加到歌单",
+    "panel.addToMusicSheet.alreadyAdded": "歌曲已在歌单中",
     "panel.addToMusicSheet.toast.fail": "添加到歌单失败",
     "panel.associateLrc.title": "关联歌词",
     "panel.associateLrc.inputPlaceholder": "输入要关联歌词的歌曲ID",

@@ -281,7 +281,8 @@ class PluginManager implements IPluginManager, IInjectable {
     ): Promise<IInstallPluginResult> {
         try {
             const response = await axios.get<string>(url, {
-                timeout: 15000,
+                // 慢网络下留出下完插件源码的时间
+                timeout: 30000,
                 responseType: "text",
                 transformResponse: [(data: any) => data],
                 headers: {

@@ -295,35 +295,8 @@ async function extraMakeup() {
     async function handleLinkingUrl(url: string) {
         // 插件
         try {
-            if (url.startsWith("musicfree://install/")) {
-                const plugins = url
-                    .slice(20)
-                    .split(",")
-                    .map(decodeURIComponent);
-                await Promise.all(
-                    plugins.map(it =>
-                        PluginManager.installPluginFromUrl(it).catch(emptyFunction),
-                    ),
-                );
-                Toast.success("安装成功~");
-            } else if (url.endsWith(".js")) {
-                PluginManager.installPluginFromLocalFile(url, {
-                    notCheckVersion: Config.getConfig(
-                        "basic.notCheckPluginVersion",
-                    ),
-                })
-                    .then(res => {
-                        if (res.success) {
-                            Toast.success(`插件「${res.pluginName}」安装成功~`);
-                        } else {
-                            Toast.warn("安装失败: " + res.message);
-                        }
-                    })
-                    .catch(e => {
-                        console.log(e);
-                        Toast.warn(e?.message ?? "无法识别此插件");
-                    });
-            } else if (supportLocalMediaType.some(it => url.endsWith(it))) {
+            // 本应用的插件由后台统一下发，不接受外部链接或 .js 文件安装插件
+            if (supportLocalMediaType.some(it => url.endsWith(it))) {
                 // 本地播放
                 const musicItem = await PluginManager.getByHash(
                     localPluginHash,

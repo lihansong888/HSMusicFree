@@ -436,6 +436,7 @@ export interface ILanguageData {
     "panel.addToMusicSheet.newMusicSheet": string; // 新建歌单
     "panel.addToMusicSheet.count": string; // 歌曲数量
     "panel.addToMusicSheet.toast.success": string; // 已添加到歌单
+    "panel.addToMusicSheet.alreadyAdded": string; // 歌曲已在歌单中
     "panel.addToMusicSheet.toast.fail": string; // 添加到歌单失败
     "panel.associateLrc.title": string; // 关联歌词
     "panel.associateLrc.inputPlaceholder": string; // 输入要关联歌词的歌曲ID

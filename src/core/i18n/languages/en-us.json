@@ -360,6 +360,7 @@
     "panel.addToMusicSheet.newMusicSheet": "New Playlist",
     "panel.addToMusicSheet.count": "{count} songs",
     "panel.addToMusicSheet.toast.success": "Added to playlist",
+    "panel.addToMusicSheet.alreadyAdded": "Song is already in this playlist",
     "panel.addToMusicSheet.toast.fail": "Failed to add to playlist",
     "panel.associateLrc.title": "Associate Lyrics",
     "panel.associateLrc.inputPlaceholder": "Enter song ID to associate lyrics",
